@@ -2,9 +2,10 @@
 
 const byId = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+const fragment = new URLSearchParams(location.hash.slice(1));
 let roomId = params.get('room');
-let teacherKey = new URLSearchParams(location.hash.slice(1)).get('key');
-let student = Boolean(roomId && !teacherKey);
+let teacherKey = fragment.get('key');
+let student = Boolean(roomId && !teacherKey && !fragment.has('t'));
 let outline;
 let stageIndex = 0;
 let hintIndex = 0;
@@ -310,7 +311,7 @@ function renderReferences() {
 }
 
 async function refreshRoom() {
-  if (polling || !roomId || document.hidden) return;
+  if (polling || !roomId || document.hidden || (!student && !outline)) return;
   polling = true;
   try {
     const state = await api(roomPath());
@@ -344,10 +345,20 @@ async function ensureRoom() {
   if (roomId) return;
   const room = await api('/api/rooms',{method: 'POST',body: {}});
   roomId = room.id; teacherKey = room.key;
-  const teacherUrl = participantLink();
-  teacherUrl.hash = new URLSearchParams({key: teacherKey}).toString();
-  history.replaceState(null,'',teacherUrl);
+  await saveTeacherAddress();
   startPolling();
+}
+
+async function saveTeacherAddress() {
+  const url = new URL(location.pathname, location.origin);
+  try {
+    url.hash = 't=' + await classroomLinks.compressTeacherKey(teacherKey);
+  } catch {
+    // Keep an accessible management URL when the browser only supports the full key.
+    url.searchParams.set('room', roomId);
+    url.hash = new URLSearchParams({key: teacherKey}).toString();
+  }
+  history.replaceState(null, '', url);
 }
 
 async function shareLink() {
@@ -391,6 +402,18 @@ async function updateHints(body) {
 }
 
 async function initialize() {
+  if (fragment.has('t') && !teacherKey) {
+    try {
+      const restored = await classroomLinks.fromTeacherFragment(fragment.get('t'));
+      if (roomId && roomId !== restored.id) throw new Error('Room mismatch');
+      roomId = restored.id;
+      teacherKey = restored.key;
+    } catch {
+      byId('loading').hidden = true;
+      showNotice('Не удалось прочитать ссылку преподавателя. Проверьте, что адрес скопирован полностью.');
+      return;
+    }
+  }
   setRole();
   byId('loading').hidden = false;
   byId('loading').textContent = 'Загружаем занятие…';
@@ -398,6 +421,7 @@ async function initialize() {
   try {
     const next = roomId ? await api(roomPath() + '/manage',{auth:true}) : await api('/api/outline');
     if (!Array.isArray(next.stages) || !next.stages.length) throw new Error('Нет этапов');
+    if (roomId && teacherKey && !fragment.has('t')) await saveTeacherAddress();
     outline = next;
     renderStages();
     renderSelection(true);
@@ -422,6 +446,10 @@ async function initialize() {
 }
 
 byId('room-action').addEventListener('click',roomAction);
+document.querySelector('.skip').addEventListener('click',event => {
+  event.preventDefault();
+  byId('workspace').focus();
+});
 byId('publish').addEventListener('click',() => updateHints({hintId:hintNow().id}));
 byId('hide').addEventListener('click',() => updateHints({removeHintId:hintNow().id}));
 byId('hide-all').addEventListener('click',() => updateHints({hintId:null}));
