@@ -1,0 +1,394 @@
+'use strict';
+
+const byId = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let roomId = params.get('room');
+let teacherKey = new URLSearchParams(location.hash.slice(1)).get('key');
+let student = Boolean(roomId && !teacherKey);
+let outline;
+let stageIndex = 0;
+let hintIndex = 0;
+let active = null;
+let revision = -1;
+let busy = false;
+let polling = false;
+let pollTimer;
+let copiedTimer;
+let noticeKind = '';
+const svgNS = 'http://www.w3.org/2000/svg';
+
+function icon(name) {
+  const svg = document.createElementNS(svgNS,'svg');
+  svg.classList.add('icon');
+  svg.setAttribute('aria-hidden','true');
+  const use = document.createElementNS(svgNS,'use');
+  use.setAttribute('href','#i-' + name);
+  svg.append(use);
+  return svg;
+}
+
+function buttonLabel(button, name, label) {
+  button.replaceChildren(icon(name), document.createTextNode(label));
+}
+
+function api(path, {method = 'GET', body, auth = false} = {}) {
+  return classroomApi(path, {method, body, key: auth ? teacherKey : null});
+}
+
+function showNotice(message = '', retry, kind = 'action') {
+  const target = byId('notice');
+  noticeKind = message ? kind : '';
+  target.textContent = message;
+  if (retry) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'inline-action';
+    button.textContent = 'Повторить';
+    button.addEventListener('click', retry);
+    target.append(' ',button);
+  }
+  target.hidden = !message;
+}
+
+function participantLink() {
+  const url = new URL(location.pathname,location.origin);
+  url.searchParams.set('room',roomId);
+  return url;
+}
+
+function roomPath() { return '/api/rooms/' + encodeURIComponent(roomId); }
+function pad(number) { return String(number).padStart(2,'0'); }
+function stageNow() { return outline.stages[stageIndex]; }
+function hintNow() { return stageNow().hints[hintIndex]; }
+function amount(n) {
+  if (n % 100 >= 11 && n % 100 <= 14) return n + ' подсказок';
+  return n + (n % 10 === 1 ? ' подсказка' : n % 10 >= 2 && n % 10 <= 4 ? ' подсказки' : ' подсказок');
+}
+function setRole() {
+  byId('role-text').textContent = student ? 'Участник' : 'Преподаватель';
+  byId('room-controls').hidden = student;
+}
+
+function renderStages() {
+  const list = byId('stage-list');
+  list.replaceChildren();
+  byId('stage-count').textContent = outline.stages.length;
+  for (const [index, stage] of outline.stages.entries()) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'stage-btn';
+    const number = document.createElement('span');
+    number.className = 'stage-number';
+    number.textContent = pad(index + 1);
+    const words = document.createElement('span');
+    const title = document.createElement('span');
+    title.className = 'stage-name';
+    title.textContent = stage.title;
+    const count = document.createElement('span');
+    count.className = 'stage-small';
+    count.textContent = amount(stage.hints.length);
+    words.append(title,count);
+    button.append(number,words,icon('chevron'));
+    button.addEventListener('click',() => {
+      if (stageIndex === index) return;
+      stageIndex = index; hintIndex = 0;
+      renderSelection(true);
+    });
+    list.append(button);
+  }
+}
+
+function renderSelection(newStage) {
+  const stage = stageNow();
+  const hint = hintNow();
+  Array.from(byId('stage-list').children).forEach((button,index) => {
+    button.classList.toggle('selected',index === stageIndex);
+    button.setAttribute('aria-current',index === stageIndex ? 'step' : 'false');
+  });
+  byId('stage-meta').textContent = 'Этап ' + pad(stageIndex + 1);
+  byId('stage-title').textContent = stage.title;
+  byId('stage-summary').textContent = stage.summary || '';
+  byId('stage-summary').hidden = !stage.summary;
+  const tabs = byId('hint-list');
+  if (newStage) {
+    tabs.replaceChildren();
+    stage.hints.forEach((card,index) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'hint-tab';
+      tab.textContent = 'Подсказка ' + (index + 1);
+      tab.addEventListener('click',() => { hintIndex = index; renderSelection(false); });
+      tabs.append(tab);
+    });
+  }
+  Array.from(tabs.children).forEach((tab,index) => {
+    tab.classList.toggle('selected',index === hintIndex);
+    tab.setAttribute('aria-pressed',String(index === hintIndex));
+  });
+  byId('hint-title').textContent = hint.title;
+  byId('hint-text').textContent = hint.text;
+  byId('hint-source').textContent = hint.source || '';
+  byId('source-details').hidden = !hint.source;
+  byId('source-details').open = false;
+  renderControls();
+}
+
+function renderControls() {
+  if (!outline || student) return;
+  const roomButton = byId('room-action');
+  roomButton.disabled = busy;
+  buttonLabel(roomButton,roomId ? 'share' : 'play',roomId ? 'Ссылка для участников' : 'Начать занятие');
+  byId('room-status').textContent = roomId ? 'Занятие идёт' : '';
+  const showing = Boolean(active && active.id === hintNow().id);
+  const publish = byId('publish');
+  publish.disabled = busy || showing;
+  buttonLabel(publish,showing ? 'check' : 'broadcast',showing ? 'Показано участникам' : 'Показать участникам');
+  byId('hide').hidden = !active;
+  byId('hide').disabled = busy;
+  byId('preview-label').textContent = showing ? 'На экране участников' : 'Предпросмотр';
+  byId('broadcast-state').textContent = !roomId ? 'При первом показе откроется занятие для группы.'
+    : active ? 'Участники видят «' + active.title + '».' : 'Участники ожидают подсказку.';
+}
+
+function renderStudent() {
+  byId('student-stage').textContent = active ? active.stageTitle : '';
+  byId('student-stage').hidden = !active;
+  byId('student-title').textContent = active ? active.title : 'Ожидаем подсказку';
+  byId('student-text').textContent = active ? active.text : 'Когда преподаватель откроет карточку, она появится здесь автоматически.';
+  byId('student-source').textContent = active?.source || '';
+  byId('student-details').open = false;
+  byId('student-details').hidden = !active?.source;
+  byId('student-icon').firstElementChild.setAttribute('href',active ? '#i-bulb' : '#i-broadcast');
+}
+
+function acceptState(state) {
+  if (state.id !== roomId || state.revision <= revision) return;
+  const first = revision < 0;
+  revision = state.revision;
+  active = state.active || null;
+  if (student) {
+    renderStudent();
+  } else if (outline) {
+    if (first && active) {
+      const s = outline.stages.findIndex(item => item.id === active.stageId);
+      const h = s < 0 ? -1 : outline.stages[s].hints.findIndex(item => item.id === active.id);
+      if (h >= 0) { stageIndex = s; hintIndex = h; renderSelection(true); }
+    }
+    renderControls();
+  }
+}
+
+function renderReferences() {
+  const list = byId('reference-list');
+  list.replaceChildren();
+  for (const ref of outline.references || []) {
+    const linked = typeof ref.url === 'string' && /^https?:\/\//i.test(ref.url);
+    const item = document.createElement(linked ? 'a' : 'p');
+    item.className = 'reference';
+    if (linked) { item.href = ref.url; item.target = '_blank'; item.rel = 'noopener noreferrer'; }
+    item.textContent = ref.title;
+    list.append(item);
+  }
+  byId('references-button').hidden = !list.children.length;
+}
+
+async function refreshRoom() {
+  if (polling || !roomId || document.hidden) return;
+  polling = true;
+  try {
+    const state = await api(roomPath());
+    acceptState(state);
+    if (student) {
+      byId('loading').hidden = true;
+      byId('student').hidden = false;
+      byId('sync').textContent = 'На связи';
+    }
+    if (noticeKind === 'sync') showNotice();
+  } catch (error) {
+    if (student) byId('sync').textContent = 'Нет связи';
+    if (error.status === 404) {
+      showNotice('Занятие по этой ссылке не найдено. Проверьте ссылку из чата.',undefined,'sync');
+      byId('loading').hidden = true;
+      byId('student').hidden = true;
+      clearInterval(pollTimer);
+    } else if (!noticeKind || noticeKind === 'sync') {
+      showNotice('Связь с занятием прервалась. Пробуем подключиться снова.',undefined,'sync');
+    }
+  } finally { polling = false; }
+}
+
+function startPolling() {
+  clearInterval(pollTimer);
+  void refreshRoom();
+  pollTimer = setInterval(refreshRoom,2500);
+}
+
+async function ensureRoom() {
+  if (roomId) return;
+  const room = await api('/api/rooms',{method: 'POST',body: {}});
+  roomId = room.id; teacherKey = room.key;
+  const teacherUrl = participantLink();
+  teacherUrl.hash = new URLSearchParams({key: teacherKey}).toString();
+  history.replaceState(null,'',teacherUrl);
+  startPolling();
+}
+
+async function shareLink() {
+  const url = participantLink().toString();
+  try {
+    await navigator.clipboard.writeText(url);
+    clearTimeout(copiedTimer);
+    byId('room-status').textContent = 'Ссылка скопирована';
+    copiedTimer = setTimeout(() => { byId('room-status').textContent = 'Занятие идёт'; },3500);
+  } catch {
+    byId('share-url').value = url;
+    byId('share-dialog').showModal();
+    byId('share-url').select();
+  }
+}
+
+async function roomAction() {
+  if (busy) return;
+  if (roomId) { await shareLink(); return; }
+  await runAction(ensureRoom,'Не удалось начать занятие. Проверьте соединение и нажмите «Начать занятие» ещё раз.');
+}
+
+async function runAction(action,message) {
+  if (busy) return;
+  busy = true;
+  showNotice(); renderControls();
+  try { await action(); }
+  catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      showNotice('Ключ преподавателя не принят. Откройте сохранённую ссылку управления.');
+    } else { showNotice(message); }
+  } finally { busy = false; renderControls(); }
+}
+
+async function publishHint(hintId) {
+  await runAction(async () => {
+    await ensureRoom();
+    const state = await api(roomPath(),{method:'PUT',body:{hintId},auth:true});
+    acceptState(state);
+  },'Не удалось подтвердить обновление экрана. Проверьте связь и повторите действие.');
+}
+
+async function initialize() {
+  setRole();
+  byId('loading').hidden = false;
+  byId('loading').textContent = 'Загружаем занятие…';
+  if (student) { startPolling(); return; }
+  try {
+    const next = roomId ? await api(roomPath() + '/manage',{auth:true}) : await api('/api/outline');
+    if (!Array.isArray(next.stages) || !next.stages.length) throw new Error('Нет этапов');
+    outline = next;
+    renderStages();
+    renderSelection(true);
+    renderReferences();
+    byId('teacher').hidden = false;
+    byId('loading').hidden = true;
+    showNotice();
+    if (roomId) startPolling();
+  } catch (error) {
+    byId('loading').hidden = true;
+    if (roomId && (error.status === 403 || error.status === 401)) {
+      student = true; teacherKey = null; setRole();
+      history.replaceState(null,'',participantLink());
+      showNotice('Ключ преподавателя не принят. Открыт экран участника.');
+      startPolling();
+    } else if (error.status === 404 && roomId) {
+      showNotice('Занятие по этой ссылке не найдено. Проверьте адрес.');
+    } else {
+      showNotice('Не удалось загрузить материалы занятия.',initialize);
+    }
+  }
+}
+
+byId('room-action').addEventListener('click',roomAction);
+byId('publish').addEventListener('click',() => publishHint(hintNow().id));
+byId('hide').addEventListener('click',() => publishHint(null));
+byId('references-button').addEventListener('click',() => byId('materials').showModal());
+byId('close-materials').addEventListener('click',() => byId('materials').close());
+byId('close-share').addEventListener('click',() => byId('share-dialog').close());
+for (const modal of document.querySelectorAll('dialog')) {
+  modal.addEventListener('click',event => { if (event.target === modal) modal.close(); });
+}
+document.addEventListener('visibilitychange',() => { if (!document.hidden) void refreshRoom(); });
+window.addEventListener('online',refreshRoom);
+window.addEventListener('classroom:update',refreshRoom);
+void initialize();
+
+// An orthographic point drawing of three database platters above a signal field.
+// The canvas is decorative and only redraws when its display size changes.
+function drawSignal() {
+  const canvas = byId('signal');
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (!width || !height) return;
+  const dpr = Math.min(window.devicePixelRatio || 1,2);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(dpr,dpr);
+  const unit = Math.min(width / 395,height / 265);
+  const centerX = width * .51;
+  const centerY = height * .48;
+  ctx.translate(centerX,centerY);
+  ctx.scale(unit,unit);
+  const left = -centerX / unit, right = (width-centerX) / unit;
+  const top = -centerY / unit, bottom = (height-centerY) / unit;
+  const dot = (x,y,r) => { ctx.moveTo(x+r,y); ctx.arc(x,y,r,0,Math.PI*2); };
+  const line = (x1,y1,x2,y2) => { ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); };
+  // Fine registration grid and crop marks evoke electronic drawing paper.
+  ctx.strokeStyle = 'rgba(230,225,255,.085)'; ctx.lineWidth = .55;
+  for (let x = -300; x < right; x += 32) line(x,top,x,bottom);
+  for (let y = -240; y < bottom; y += 32) line(left,y,right,y);
+  ctx.strokeStyle = 'rgba(228,225,255,.48)'; ctx.lineWidth = .7;
+  for (const [x,y] of [[-140,-88],[122,-62],[118,83],[-142,59]]) { line(x-3.5,y,x+3.5,y); line(x,y-3.5,x,y+3.5); }
+
+  // A low-amplitude wave flows under the object and beyond the panel crop.
+  for (let row = 0; row < 31; row++) {
+    ctx.fillStyle = 'rgba(204,199,255,' + (.09+.21*Math.sin(Math.PI*row/30)) + ')';
+    ctx.beginPath();
+    for (let x = Math.floor(left/5)*5-6; x <= right+6; x += 5) {
+      const y = 55 + row*2.35 + 17*Math.sin(x/73+row*.115) + 10*Math.cos(x/31-row*.024);
+      dot(x+(row%2)*2.5,y,.55);
+    }
+    ctx.fill();
+  }
+  const ring = (rx,ry,y,from,to,fill,r,count) => {
+    ctx.fillStyle = fill; ctx.beginPath();
+    for (let i=0;i<count;i++) {
+      const a = from + (to-from)*i/count;
+      dot(Math.cos(a)*rx, y + Math.sin(a)*ry, r);
+    }
+    ctx.fill();
+  };
+  // Rear point rows are occluded with each platter's opaque upper surface.
+  for (let disk = 2; disk >= 0; disk--) {
+    const cy = -48+disk*37;
+    const rx = 75, ry = 23.5;
+    ctx.fillStyle = '#494294';
+    ctx.beginPath(); ctx.ellipse(0,cy,rx,ry,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#47408d';
+    ctx.beginPath(); ctx.moveTo(-rx,cy); ctx.ellipse(0,cy,rx,ry,0,Math.PI,0,true);
+    ctx.lineTo(rx,cy+18); ctx.ellipse(0,cy+18,rx,ry,0,0,Math.PI); ctx.closePath(); ctx.fill();
+    for (let y=0;y<=18;y+=3) {
+      ring(rx,ry,cy+y,0,Math.PI,'rgba(226,223,255,'+(y===0||y===18?.96:.63)+')',y===0||y===18?.93:.72,88);
+    }
+    for (let k=1;k<=10;k++) {
+      ring(rx*k/10,ry*k/10,cy,0,Math.PI*2,'rgba(232,230,255,'+(k===10?.99:.53)+')',k===10?1.02:.68,Math.max(7,Math.round(k*14.2)));
+    }
+    if (disk === 0) {
+      ring(78,24.5,cy-2,Math.PI*.98,Math.PI*1.82,'#d7f58c',1.05,69);
+      ctx.strokeStyle = '#d7f58c'; ctx.lineWidth = .8;
+      ctx.beginPath(); ctx.moveTo(48,cy-19); ctx.lineTo(76,cy-38); ctx.lineTo(111,cy-38); ctx.stroke();
+      ctx.fillStyle = '#d7f58c'; ctx.fillRect(109.5,cy-39.5,3,3);
+    }
+  }
+  ctx.strokeStyle = 'rgba(227,224,255,.56)'; ctx.lineWidth = .65;
+  ctx.beginPath(); ctx.moveTo(-65,31); ctx.lineTo(-86,46); ctx.lineTo(-116,46); ctx.stroke();
+  ctx.strokeRect(-119,44.5,3,3);
+}
+new ResizeObserver(drawSignal).observe(byId('signal'));

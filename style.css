@@ -1,0 +1,124 @@
+:root {
+  color-scheme: light;
+  --brand: #3c388d; --ink: #1d203b; --muted: #606579; --border: #dfdfeb;
+  --paper: #fff; --base: #f7f7fb; --violet: #514ab2; --lime: #d3f875;
+  font-family: Verdana, Geneva, sans-serif;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--base); color: var(--ink); font-size: 1rem; line-height: 1.55 }
+[hidden] { display: none !important }
+button, input { font: inherit }
+button { cursor: pointer }
+button:disabled { cursor: default }
+button, a, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
+button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #6c63c9; outline-offset: 3px }
+.hero button:focus-visible { outline-color: var(--lime) }
+button, h1, h2, h3, h4, p { margin: 0 }
+.shell { max-width: 1344px; padding-inline: clamp(20px,4.7vw,72px); margin-inline: auto }
+.mast { background: white; border-bottom: 1px solid var(--border) }
+.mast-inner,.identity,.mast-actions,.role,.link-button,.hero-meta,.hero-meta span,.room-controls,.btn,.section-title,.kicker,.sheet-label,.hint-actions,.dialog-head,.icon-button,.footer { display: flex; align-items: center }
+.mast-inner { min-height: 73px; justify-content: space-between; gap: 20px }
+.identity { gap: 22px; white-space: nowrap }
+.university { width: 118px; height: auto; display: block }
+.identity-rule { height: 24px; width: 1px; background: #d6d5e0 }
+.product { color: #33334d; font-size: .99rem; font-weight: 600; letter-spacing: -.05em }
+.mast-actions { gap: 26px; font-size: .875rem }
+.role { gap: 8px; color: var(--brand); background: #f2f1fa; border: 1px solid #e6e4f3; border-radius: 30px; padding: 6px 12px; font-weight: 600; font-size: .8125rem }
+.role .icon { width: 16px; height: 16px }
+.link-button { background: transparent; border: 0; color: #53546c; font-size: .875rem; gap: 8px; padding: 7px 0 }
+.link-button:hover,.footer a:hover { color: var(--brand); text-decoration: underline }
+.icon { width: 20px; height: 20px; display: inline-block; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
+.icon-library { position: absolute; width: 0; height: 0; overflow: hidden }
+.skip { position: absolute; z-index: 3; left: 16px; top: -90px; padding: 12px; background: white; color: var(--brand) }
+.skip:focus { top: 10px }
+.hero { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(110deg,#302c76 4%,#3c388d 60%,#49429f); color: white; border-radius: 20px; margin-top: 30px }
+.hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse at 87% 24%,#756abd55,transparent 45%) }
+#signal { position: absolute; inset: 0 0 0 auto; width: 45%; height: 100%; z-index: -1; pointer-events: none }
+.hero-inner { padding: clamp(26px,3vw,44px) clamp(26px,3.8vw,56px); width: 65% }
+.eyebrow,.kicker,.sheet-label { font-family: Verdana, Geneva, sans-serif; font-size: .75rem; font-weight: 700; line-height: 1.4; letter-spacing: .095em }
+.hero-label { display: flex; align-items:center; gap: 10px; color: #eeeefe }
+.accent-mark { width: 9px; height: 9px; background: var(--lime); border-radius: 2px; transform: rotate(45deg) }
+.hero h1 { font-family: Arial, Verdana, sans-serif; font-size: clamp(2.4rem,4vw,3.85rem); line-height: 1.02; letter-spacing: -.048em; font-weight: 650; margin: 17px 0 17px; text-wrap: balance }
+.hero-meta { gap: 10px 24px; flex-wrap: wrap; font-size: .875rem; line-height: 1.5; color: #e1e0f4 }
+.hero-meta span { gap: 8px }
+.hero-meta .icon { width: 17px; height: 17px; color: #cbc9ed }
+.room-controls { margin-top: 23px; flex-wrap: wrap; gap: 10px 14px }
+#room-status { font-size: .8125rem; color: #eeeefa }
+.btn { display: inline-flex; gap: 9px; border: 1px solid transparent; border-radius: 9px; padding: 10px 16px; font-weight: 600; font-size: .875rem; line-height: 1.5; min-height: 44px; justify-content: center; transition: background .12s, border-color .12s }
+.btn .icon { width: 18px; height: 18px }
+.hero-button { background: white; color: #343079 }
+.hero-button:hover { background: #eceafb }
+.hero-button:disabled { opacity: .8 }
+.notice { border-left: 3px solid #ae7420; background: #fff8e9; margin: 22px 0 0; padding: 12px 16px; border-radius: 4px; font-size: .9375rem; color: #553d20 }
+button.inline-action { padding: 2px 6px; background: transparent; color: #40378f; border: 0; font-size: inherit; text-decoration: underline; font-weight: 600 }
+#workspace { outline:none; padding: 32px 0 46px; min-height: 280px }
+.teacher-layout { display: grid; grid-template-columns: minmax(265px,.83fr) minmax(0,1.58fr); gap: clamp(20px,2.4vw,34px); align-items: start }
+.section-title { min-height: 32px; justify-content: space-between; margin-bottom: 16px; gap: 10px }
+h2,h3,h4 { font-family: Arial, Verdana, sans-serif; letter-spacing: -.03em }
+h2 { font-size: clamp(1.45rem,1.9vw,1.8rem); line-height: 1.2; font-weight: 650 }
+.count { display: inline-grid; place-items: center; border: 1px solid #dcdbe8; color: #64647e; font: 600 .8125rem/1.2 Verdana,sans-serif; min-width: 28px; height: 24px; border-radius: 14px }
+.stage-list { display:flex; flex-direction:column; gap: 8px }
+.stage-btn { width: 100%; display: grid; grid-template-columns: 39px minmax(0,1fr) 12px; align-items: center; gap: 12px; padding: 15px 16px; min-height: 75px; text-align: left; background: white; color: var(--ink); border: 1px solid var(--border); border-radius: 12px }
+.stage-btn:hover { border-color: #b6b2d8; background: #fcfbff }
+.stage-btn.selected { background: #eeedf9; border-color: #8d87c4; box-shadow: inset 3px 0 0 var(--brand) }
+.stage-number { width: 39px; height: 39px; display:grid; place-items:center; background:#f2f2f7; border-radius: 10px; color: #60627d; font: 600 .95rem/1.2 Consolas,'Courier New',monospace }
+.selected .stage-number { background: var(--brand); color: white }
+.stage-name { font-family: Arial,Verdana,sans-serif; font-size: 1.025rem; font-weight: 650; line-height: 1.22; display: block; letter-spacing: -.015em }
+.stage-small { display: block; margin-top: 4px; color: var(--muted); font-size: .8125rem; line-height: 1.4 }
+.stage-btn .icon { width: 14px; height: 14px; color: #73718b }
+.stage-btn.selected .stage-name,.stage-btn.selected .icon {color: var(--brand)}
+.hint-panel,.student-card { background: white; border: 1px solid var(--border); border-radius: 15px; padding: clamp(20px,2.3vw,32px) }
+.hint-heading { margin-bottom: 18px }
+.kicker { color: #635e91; text-transform: uppercase; margin-bottom: 7px; font-size: .75rem }
+.hint-heading h3,.student-card h3 { font-size: clamp(1.45rem,1.95vw,1.85rem); line-height: 1.15; font-weight: 650 }
+.desc { margin-top: 7px; font-size: .95rem; line-height: 1.55; color: var(--muted) }
+.hint-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 15px }
+.hint-tab { border: 1px solid var(--border); border-radius: 7px; background: white; color: #5e6076; font-size: .8125rem; padding: 5px 10px; line-height: 1.5; min-height: 32px }
+.hint-tab.selected { color: var(--brand); border-color: #bab7d9; background: #f0effa; font-weight: 700 }
+.hint-tab:hover { border-color: #8b84ba }
+.hint-sheet { background: #f6f5fc; border: 1px solid #e3e1f3; border-radius: 11px; padding: 18px 20px 17px }
+.sheet-label { display: flex; gap: 8px; color: #5e598e; text-transform: uppercase; letter-spacing: .075em; font-size: .6875rem }
+.sheet-label .icon { width: 17px; height: 17px }
+.hint-sheet h4 { font-size: 1.21rem; font-weight: 650; line-height: 1.25; margin: 10px 0 6px }
+.hint-text { color: #464960; font-size: 1rem; line-height: 1.62; white-space: pre-line; overflow-wrap: anywhere }
+details { color: #646479; margin-top: 12px; font-size: .8125rem }
+summary { cursor: pointer; width: fit-content }
+details p { margin-top: 7px }
+.hint-actions { gap: 8px; flex-wrap: wrap; margin-top: 18px }
+.primary { color: white; background: var(--brand) }
+.primary:hover:enabled { background: #302c77 }
+.primary:disabled { background: #e8e7f2; color: #595674 }
+.secondary { background: white; color: #48465f; border-color: var(--border) }
+.secondary:hover { background:#f5f4fa }
+.broadcast-state { font-size: .8125rem; color: var(--muted); margin-top: 11px }
+.broadcast-state:empty { display: none }
+.loading { color: var(--muted) }
+.student-card { min-height: 240px; padding: clamp(22px,3.5vw,46px) }
+.student-symbol { width: 42px; height: 42px; border-radius: 12px; background: #eeedf9; color: var(--brand); display: grid; place-items:center; margin-bottom: 18px }
+.student-card .hint-text { margin-top: 12px; max-width: 73ch }
+.sync { font-size: .8125rem; color: var(--muted) }
+.footer { justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: .8125rem; color: var(--muted); padding-block: 16px 27px; border-top: 1px solid var(--border) }
+.footer a { color: inherit; text-underline-offset: 3px }
+dialog { padding: 0; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 14px 70px #19142a35; color: var(--ink); width: min(94vw,540px); max-height: 86vh; overflow-y: auto }
+dialog::backdrop { background: #211e3f73 }
+.dialog-body { padding: 24px }
+.dialog-head { justify-content: space-between; margin-bottom: 15px; gap: 10px }
+.icon-button { justify-content:center; border: 1px solid var(--border); border-radius: 8px; background: white; color: var(--ink); height: 35px; width: 35px }
+.reference { display: block; border-top: 1px solid var(--border); padding-block: 11px; font-size: .9375rem; color: var(--brand); text-underline-offset: 3px }
+.reference:not(a) { color: var(--ink) }
+.share-input { width: 100%; margin-top: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 7px; font-size: .9rem }
+@media (min-width:1450px) { .hero-inner { padding-block: 43px } }
+@media (max-width:950px) { .shell { padding-inline: 26px } .hero-inner { width: 70% } #signal { width: 42% } .teacher-layout { grid-template-columns: minmax(228px,.79fr) minmax(0,1.45fr); gap: 18px } .stage-btn { padding: 12px; gap: 9px } }
+@media (max-width:700px) {
+  .shell { padding-inline: 17px } .mast-inner { min-height: 60px; gap: 8px } .identity,.mast-actions { gap: 10px } .university { width: 86px } .product { font-size: .84rem }
+  .identity-rule { height: 18px } .role { padding: 6px 8px; gap: 4px } .link-button { width: 32px; height: 32px; justify-content: center } .link-button span { position: absolute; width: 1px; height: 1px; overflow:hidden; clip-path: inset(50%) }
+  .hero { border-radius: 15px; margin-top: 18px } .hero-inner { padding: 26px 23px; width: 78% } #signal { width: 41%; opacity:.7; mask-image: linear-gradient(90deg,transparent 0,#000 38%) }
+  .hero h1 { line-height: 1.03; font-size: clamp(2.05rem,6.6vw,2.7rem); margin-block: 14px } .hero-meta { gap: 5px 12px } .hero-meta span { font-size: .8125rem; gap: 6px }
+  .room-controls { margin-top: 17px } #workspace { padding-block: 25px 32px } .teacher-layout { grid-template-columns: 1fr; gap: 24px } .section-title { min-height: 26px; margin-bottom: 11px }
+  .stage-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px } .stage-btn { grid-template-columns: 28px minmax(0,1fr); gap: 7px; padding: 9px; min-height: 62px; border-radius: 9px }
+  .stage-number { width: 28px; height: 28px; border-radius: 7px; font-size: .8125rem } .stage-btn .icon { display:none } .stage-name { font-size: .92rem } .stage-small { font-size: .75rem; margin-top: 2px }
+  .hint-panel { padding: 18px } .hint-sheet { padding: 15px } .section-title h2 { font-size: 1.4rem } .footer { margin-top: 2px }
+}
+@media (max-width:450px) { .identity { flex-direction: column; align-items: flex-start; gap: 2px } .identity-rule { display: none } .product { font-size: .75rem } .mast-actions { gap: 2px } .role { border: none; font-size: .72rem; gap: 3px } .role .icon { width: 13px; height: 13px } .hero-inner { width: 89%; padding: 24px 18px } #signal { width: 35%; opacity: .4 } .hero h1 { font-size: 2.12rem } }
+@media (max-width:360px) { .product,.identity-rule { display:none } .stage-list { grid-template-columns: 1fr } .hero-inner { width:100% } }
+@media (prefers-reduced-motion: reduce) { *,*::before,*::after { transition: none !important; scroll-behavior: auto !important } }

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#383487">
+  <meta name="referrer" content="no-referrer">
+  <title>Защита базы данных предприятия · Киберпрактикум</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./transport.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.1c-2.6-2-5.8-2.1-9-1.2v14c3.1-.9 6.2-.8 9 1.1 2.8-1.9 5.9-2 9-1.1v-14c-3.2-.9-6.4-.8-9 1.2Zm0 0V20"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="6" rx="1"/><path d="M12 9v4m-7 4v-4h14v4"/><rect x="2" y="17" width="6" height="4" rx="1"/><rect x="16" y="17" width="6" height="4" rx="1"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 10 7-10 7Z"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="m9 15 6-6m-2-2 1.3-1.3a4.2 4.2 0 0 1 6 6L17 15a4.2 4.2 0 0 1-6 0m0 2-1.3 1.3a4.2 4.2 0 0 1-6-6L7 9a4.2 4.2 0 0 1 6 0"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 17c0-2.5-3-3.5-3-7a6 6 0 0 1 12 0c0 3.5-3 4.5-3 7Zm.5 3h5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-hide" viewBox="0 0 24 24"><path d="m3 3 18 18M10 5.2c.7-.1 1.3-.2 2-.2 6.3 0 10 7 10 7a21 21 0 0 1-3 3.7M6.5 6.6A22 22 0 0 0 2 12s3.7 7 10 7a11 11 0 0 0 4.1-.9"/></symbol>
+    <symbol id="i-broadcast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.7"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4-8.4a6 6 0 0 1 0 8.4M4.3 4.3a11 11 0 0 0 0 15.4m15.4-15.4a11 11 0 0 1 0 15.4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-page" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6Zm7 0v5h5m-9 4h6m-6 4h5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  </svg>
+  <a class="skip" href="#workspace">К подсказкам</a>
+  <header class="mast"><div class="shell mast-inner">
+    <div class="identity"><img class="university" src="./tusur.png" width="215" height="46" alt="ТУСУР"><span class="identity-rule"></span><span class="product">Киберпрактикум</span></div>
+    <div class="mast-actions">
+      <button id="references-button" class="link-button" type="button" hidden><svg class="icon"><use href="#i-book"/></svg><span>Материалы</span></button>
+      <span class="role"><svg class="icon"><use href="#i-user"/></svg><span id="role-text">Преподаватель</span></span>
+    </div>
+  </div></header>
+  <main class="shell">
+    <section class="hero" aria-labelledby="scenario-title">
+      <canvas id="signal" aria-hidden="true"></canvas>
+      <div class="hero-inner">
+        <div class="eyebrow hero-label"><span class="accent-mark"></span> СЦЕНАРИЙ 01</div>
+        <h1 id="scenario-title">Защита базы данных<br class="title-break"> предприятия</h1>
+        <div class="hero-meta"><span><svg class="icon"><use href="#i-network"/></svg>Киберполигон Ampire</span><span><svg class="icon"><use href="#i-monitor"/></svg>Дистанционное занятие</span></div>
+        <div class="room-controls" id="room-controls" hidden><button type="button" id="room-action" class="btn hero-button" disabled><svg class="icon"><use href="#i-play"/></svg>Начать занятие</button><span id="room-status"></span></div>
+      </div>
+    </section>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <div id="workspace" tabindex="-1">
+      <p class="loading" id="loading" role="status">Загружаем занятие…</p>
+      <section id="teacher" class="teacher-layout" hidden aria-label="Управление подсказками">
+        <aside class="stage-side">
+          <div class="section-title"><h2>Этапы сценария</h2><span class="count" id="stage-count"></span></div>
+          <nav id="stage-list" class="stage-list" aria-label="Этапы сценария"></nav>
+        </aside>
+        <section class="hints-area" aria-labelledby="panel-title">
+          <div class="section-title"><h2 id="panel-title">Панель подсказок</h2></div>
+          <div class="hint-panel">
+            <div class="hint-heading"><div class="kicker" id="stage-meta"></div><h3 id="stage-title"></h3><p class="desc" id="stage-summary"></p></div>
+            <div id="hint-list" class="hint-tabs" role="group" aria-label="Выбор подсказки"></div>
+            <div class="hint-sheet" aria-live="polite">
+              <div class="sheet-label"><svg class="icon"><use href="#i-bulb"/></svg><span id="preview-label">Предпросмотр</span></div>
+              <h4 id="hint-title"></h4><p class="hint-text" id="hint-text"></p>
+              <details id="source-details"><summary>Источник подсказки</summary><p id="hint-source"></p></details>
+            </div>
+            <div class="hint-actions"><button type="button" class="btn primary" id="publish"><svg class="icon"><use href="#i-broadcast"/></svg>Показать участникам</button><button type="button" class="btn secondary" id="hide" hidden><svg class="icon"><use href="#i-hide"/></svg>Скрыть</button></div>
+            <p class="broadcast-state" id="broadcast-state" role="status"></p>
+          </div>
+        </section>
+      </section>
+      <section id="student" hidden aria-labelledby="student-heading">
+        <div class="section-title"><h2 id="student-heading">Экран участника</h2><span class="sync" id="sync"></span></div>
+        <div class="student-card" aria-live="polite" aria-atomic="true">
+          <div class="student-symbol"><svg class="icon" id="student-icon"><use href="#i-broadcast"/></svg></div>
+          <div class="kicker" id="student-stage"></div><h3 id="student-title"></h3><p class="hint-text" id="student-text"></p>
+          <details id="student-details" hidden><summary>Источник подсказки</summary><p id="student-source"></p></details>
+        </div>
+      </section>
+    </div>
+    <noscript><p class="notice">Включите JavaScript в браузере, чтобы открыть подсказки занятия.</p></noscript>
+  </main>
+  <footer class="shell footer"><span>Киберпрактикум</span><a href="https://design.tusur.ru/" target="_blank" rel="noopener noreferrer">Фирменный стиль ТУСУРа</a></footer>
+  <dialog id="materials"><div class="dialog-body"><div class="dialog-head"><h2>Материалы</h2><button class="icon-button" aria-label="Закрыть материалы" id="close-materials" type="button"><svg class="icon"><use href="#i-close"/></svg></button></div><div id="reference-list"></div></div></dialog>
+  <dialog id="share-dialog"><div class="dialog-body"><div class="dialog-head"><h2>Ссылка для участников</h2><button class="icon-button" aria-label="Закрыть ссылку" id="close-share" type="button"><svg class="icon"><use href="#i-close"/></svg></button></div><label for="share-url">Скопируйте ссылку в чат занятия.</label><input id="share-url" class="share-input" type="text" readonly></div></dialog>
+</body>
+</html>

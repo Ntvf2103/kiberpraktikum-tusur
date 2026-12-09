@@ -1,0 +1,219 @@
+'use strict';
+
+// Keep provider requests separate from classroom URLs, which can carry the teacher key.
+window.classroomApi = (() => {
+  const relay = 'https://ntfy.sh';
+  const curve = {name: 'ECDSA', namedCurve: 'P-256'};
+  const algorithm = {name: 'ECDSA', hash: 'SHA-256'};
+  const encoder = new TextEncoder();
+  const retention = 12 * 60 * 60 * 1000;
+  const rooms = new Map();
+  let catalog;
+  let cards;
+
+  function failure(status, message) {
+    return Object.assign(new Error(message), {status});
+  }
+  function encode(bytes) {
+    return btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  }
+  function decode(value) {
+    if (typeof value !== 'string' || value.length > 512 || !/^[A-Za-z0-9_-]+$/.test(value)) throw Error('Invalid key');
+    return Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), character => character.charCodeAt(0));
+  }
+  async function fetchChecked(url, options = {}) {
+    const response = await fetch(url, {
+      cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(14000), ...options
+    });
+    if (!response.ok) throw failure(response.status, 'Ошибка соединения (' + response.status + ')');
+    return response;
+  }
+  async function lessons() {
+    if (!catalog) catalog = fetchChecked(new URL('content.json', document.baseURI)).then(response => response.json()).then(data => {
+      cards = new Map(data.stages.flatMap(stage => stage.hints.map(card =>
+        [card.id, {...card, stageId: stage.id, stageTitle: stage.title}]
+      )));
+      return data;
+    }).catch(error => { catalog = undefined; throw error; });
+    return catalog;
+  }
+  function storageName(id) { return 'praktikum:state:v1:' + id; }
+  function signedBytes(id, revision, hintId) {
+    return encoder.encode(JSON.stringify(['praktikum-v1', id, revision, hintId]));
+  }
+  function timeOf(record) { return Math.floor(record.revision / 1024); }
+  function isNewer(next, previous) {
+    return !previous || next.revision > previous.revision ||
+      (next.revision === previous.revision && next.signature > previous.signature);
+  }
+  function notice() { window.dispatchEvent(new Event('classroom:update')); }
+
+  async function accept(room, record, local = false) {
+    if (!record || !Number.isSafeInteger(record.revision) || record.revision <= 0 ||
+      !(record.hintId === null || cards.has(record.hintId)) ||
+      typeof record.signature !== 'string' || record.signature.length !== 86 || !isNewer(record, room.latest)) return false;
+    // An attacker can repost an old valid message to the public relay; the signed timestamp limits replays.
+    const age = Date.now() - timeOf(record);
+    if (age < -300000 || (!local && age > retention)) return false;
+    let verified = false;
+    try {
+      verified = await crypto.subtle.verify(algorithm, room.publicKey, decode(record.signature),
+        signedBytes(room.id, record.revision, record.hintId));
+    } catch { return false; }
+    if (!verified || !isNewer(record, room.latest)) return false;
+    room.latest = {revision: record.revision, hintId: record.hintId, signature: record.signature};
+    room.version++;
+    try { localStorage.setItem(storageName(room.id), JSON.stringify(room.latest)); } catch {}
+    return true;
+  }
+  async function roomFor(id) {
+    await lessons();
+    if (rooms.has(id)) return rooms.get(id);
+    const opening = (async () => {
+      let raw;
+      let publicKey;
+      try {
+        raw = decode(id);
+        if (raw.length !== 65 || raw[0] !== 4 || encode(raw) !== id) throw Error();
+        publicKey = await crypto.subtle.importKey('raw', raw, curve, false, ['verify']);
+      } catch { throw failure(404, 'Некорректная ссылка занятия.'); }
+      const digest = await crypto.subtle.digest('SHA-256', raw);
+      const room = {
+        id, publicKey, url: relay + '/praktikum-' + encode(digest), version: 0, latest: null,
+        lastPoll: 0, nextPoll: 0, poll: null, retryDelay: 10000, source: null, live: false,
+        streamRetry: 0, signingKey: null, signedWith: null, write: Promise.resolve()
+      };
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageName(id)));
+        await accept(room, saved, true);
+      } catch {}
+      return room;
+    })();
+    rooms.set(id, opening);
+    try { return await opening; } catch (error) { rooms.delete(id); throw error; }
+  }
+  async function authorize(room, secret) {
+    if (room.signingKey && secret === room.signedWith) return;
+    try {
+      const key = await crypto.subtle.importKey('pkcs8', decode(secret), curve, true, ['sign']);
+      const jwk = await crypto.subtle.exportKey('jwk', key);
+      const raw = new Uint8Array([4, ...decode(jwk.x), ...decode(jwk.y)]);
+      if (encode(raw) !== room.id) throw Error();
+      room.signingKey = key;
+      room.signedWith = secret;
+    } catch { throw failure(403, 'Неверный ключ преподавателя.'); }
+  }
+  async function ingest(room, line) {
+    try {
+      if (typeof line !== 'string' || line.length > 3000) return false;
+      const envelope = JSON.parse(line);
+      if (envelope.event !== 'message' || typeof envelope.message !== 'string' || envelope.message.length > 700) return false;
+      return await accept(room, JSON.parse(envelope.message));
+    } catch { return false; }
+  }
+  function subscribe(room) {
+    if (room.source || !window.EventSource || Date.now() < room.streamRetry) return;
+    const source = new EventSource(room.url + '/sse?since=all');
+    room.source = source;
+    source.onopen = () => { room.live = true; notice(); };
+    source.onmessage = async event => { if (await ingest(room, event.data)) notice(); };
+    source.onerror = () => {
+      source.close();
+      room.live = false;
+      room.source = null;
+      room.streamRetry = Date.now() + 30000;
+    };
+  }
+  async function sync(room) {
+    if (room.poll) return room.poll;
+    if (room.lastPoll) subscribe(room);
+    if (room.live && room.lastPoll) return;
+    if (Date.now() < room.nextPoll) {
+      if (room.lastPoll && Date.now() - room.lastPoll <= 35000) return;
+      throw failure(503, 'Восстанавливаем соединение.');
+    }
+    room.poll = (async () => {
+      try {
+        const response = await fetchChecked(room.url + '/json?poll=1&since=all');
+        const lines = (await response.text()).split('\n');
+        for (const line of lines.reverse()) await ingest(room, line);
+        room.lastPoll = Date.now();
+        room.nextPoll = Date.now() + 30000;
+        room.retryDelay = 10000;
+        subscribe(room);
+      } catch (error) {
+        room.nextPoll = Date.now() + room.retryDelay;
+        room.retryDelay = Math.min(120000, room.retryDelay * 2);
+        throw error;
+      } finally { room.poll = null; }
+    })();
+    return room.poll;
+  }
+  function state(room) {
+    const hint = room.latest && Date.now() - timeOf(room.latest) <= retention ? room.latest.hintId : null;
+    // Expiration can switch a locally cached active hint to waiting without another network message.
+    if (room.visible !== hint) { room.visible = hint; room.version++; }
+    return {id: room.id, active: cards.get(hint) || null, revision: room.version};
+  }
+  function enqueue(room, task) {
+    const result = room.write.then(task);
+    room.write = result.catch(() => {});
+    return result;
+  }
+  async function publish(room, hintId) {
+    const random = crypto.getRandomValues(new Uint16Array(1))[0] % 1024;
+    const revision = Math.max(Date.now() * 1024 + random, (room.latest?.revision || 0) + 1);
+    const signature = encode(await crypto.subtle.sign(algorithm, room.signingKey, signedBytes(room.id, revision, hintId)));
+    const record = {revision, hintId, signature};
+    const response = await fetchChecked(room.url, {method: 'POST', body: JSON.stringify(record)});
+    const receipt = await response.json();
+    if (receipt.event !== 'message' || receipt.message !== JSON.stringify(record)) throw failure(503, 'Публикация не подтверждена.');
+    await accept(room, record);
+    notice();
+    return state(room);
+  }
+  function renewIfNeeded(room) {
+    return enqueue(room, async () => {
+      if (room.latest && Date.now() - timeOf(room.latest) < retention - 3600000) return;
+      await publish(room, room.latest?.hintId ?? null);
+    });
+  }
+
+  return async function classroomApi(path, {method = 'GET', body, auth = false, key} = {}) {
+    if (path === '/api/outline' && method === 'GET') return lessons();
+    if (path === '/api/rooms' && method === 'POST') {
+      const pair = await crypto.subtle.generateKey(curve, true, ['sign', 'verify']);
+      const id = encode(await crypto.subtle.exportKey('raw', pair.publicKey));
+      const secret = encode(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+      const room = await roomFor(id);
+      room.signingKey = pair.privateKey;
+      room.signedWith = secret;
+      await publish(room, null);
+      return {id, key: secret};
+    }
+    const route = /^\/api\/rooms\/([A-Za-z0-9_-]{87})(\/manage)?$/.exec(path);
+    if (!route) throw failure(404, 'Занятие не найдено.');
+    const room = await roomFor(route[1]);
+    if (method === 'PUT' || route[2]) {
+      if (!auth && !key) throw failure(403, 'Нужен ключ преподавателя.');
+      await authorize(room, key ?? new URLSearchParams(location.hash.slice(1)).get('key'));
+    }
+    if (method === 'GET' && route[2]) {
+      await sync(room);
+      await renewIfNeeded(room);
+      return lessons();
+    }
+    if (method === 'GET') {
+      await sync(room);
+      if (room.signingKey) await renewIfNeeded(room);
+      return state(room);
+    }
+    if (method === 'PUT' && !route[2]) {
+      const hintId = body?.hintId;
+      if (hintId !== null && !cards.has(hintId)) throw failure(400, 'Неизвестная подсказка.');
+      return enqueue(room, () => publish(room, hintId));
+    }
+    throw failure(405, 'Неподдерживаемая операция.');
+  };
+})();
