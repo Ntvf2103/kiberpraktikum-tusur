@@ -3,6 +3,8 @@
 const byId = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const fragment = new URLSearchParams(location.hash.slice(1));
+const scenarioId = params.get('scenario') ?? '1';
+const directoryRoute = !params.has('scenario') && !params.has('room') && !fragment.has('key') && !fragment.has('t');
 let roomId = params.get('room');
 let teacherKey = fragment.get('key');
 let student = Boolean(roomId && !teacherKey && !fragment.has('t'));
@@ -51,8 +53,14 @@ function showNotice(message = '', retry, kind = 'action') {
   target.hidden = !message;
 }
 
-function participantLink() {
+function classroomURL() {
   const url = new URL(location.pathname,location.origin);
+  if (scenarioId !== '1') url.searchParams.set('scenario', scenarioId);
+  return url;
+}
+
+function participantLink() {
+  const url = classroomURL();
   url.searchParams.set('room',roomId);
   return url;
 }
@@ -66,6 +74,8 @@ function amount(n) {
   return n + (n % 10 === 1 ? ' подсказка' : n % 10 >= 2 && n % 10 <= 4 ? ' подсказки' : ' подсказок');
 }
 function setRole() {
+  byId('role').hidden = false;
+  byId('catalog-link').hidden = student;
   byId('role-text').textContent = student ? 'Участник' : 'Преподаватель';
   byId('room-controls').hidden = student;
   if (student) byId('teacher')?.remove();
@@ -76,6 +86,37 @@ function textElement(tag, value, className) {
   element.textContent = value;
   if (className) element.className = className;
   return element;
+}
+
+function setScenarioTitle(title) {
+  if (title && byId('scenario-title').textContent !== title) {
+    byId('scenario-title').textContent = title;
+    document.title = title + ' · Киберпрактикум';
+  }
+}
+
+async function openDirectory() {
+  try {
+    const response = await fetch('./scenarios/index.json', {cache:'no-cache'});
+    if (!response.ok) throw new Error('Список сценариев недоступен');
+    const scenarios = await response.json();
+    const icons = ['network', 'monitor', 'page', 'broadcast', 'book', 'user'];
+    const grid = byId('scenario-grid');
+    grid.replaceChildren();
+    scenarios.forEach((scenario,index) => {
+      const link = document.createElement('a');
+      link.className = 'scenario-card';
+      link.href = '?scenario=' + encodeURIComponent(scenario.id);
+      const head = textElement('div', '', 'scenario-card-head');
+      head.append(textElement('span','Сценарий ' + pad(Number(scenario.id))), icon(icons[index] || 'book'));
+      link.append(head, textElement('h3', scenario.title), textElement('p', scenario.focus));
+      grid.append(link);
+    });
+    byId('directory').hidden = false;
+    showNotice();
+  } catch {
+    showNotice('Не удалось загрузить список сценариев.', openDirectory);
+  } finally { byId('loading').hidden = true; }
 }
 
 function renderExtra(container, hint) {
@@ -317,6 +358,7 @@ async function refreshRoom() {
     const state = await api(roomPath());
     acceptState(state);
     if (student) {
+      setScenarioTitle(state.scenarioTitle);
       byId('loading').hidden = true;
       byId('student').hidden = false;
       byId('sync').textContent = 'На связи';
@@ -350,7 +392,7 @@ async function ensureRoom() {
 }
 
 async function saveTeacherAddress() {
-  const url = new URL(location.pathname, location.origin);
+  const url = classroomURL();
   try {
     url.hash = 't=' + await classroomLinks.compressTeacherKey(teacherKey);
   } catch {
@@ -402,6 +444,18 @@ async function updateHints(body) {
 }
 
 async function initialize() {
+  if (directoryRoute) {
+    byId('loading').textContent = 'Загружаем сценарии…';
+    await openDirectory();
+    return;
+  }
+  if (!/^[1-6]$/.test(scenarioId)) {
+    byId('loading').hidden = true;
+    byId('catalog-link').hidden = false;
+    showNotice('Сценарий по этому адресу не найден. Откройте список «Все сценарии».');
+    return;
+  }
+  byId('scenario-label').textContent = 'СЦЕНАРИЙ ' + pad(Number(scenarioId));
   if (fragment.has('t') && !teacherKey) {
     try {
       const restored = await classroomLinks.fromTeacherFragment(fragment.get('t'));
@@ -423,6 +477,7 @@ async function initialize() {
     if (!Array.isArray(next.stages) || !next.stages.length) throw new Error('Нет этапов');
     if (roomId && teacherKey && !fragment.has('t')) await saveTeacherAddress();
     outline = next;
+    setScenarioTitle(outline.title);
     renderStages();
     renderSelection(true);
     renderReferences();
@@ -465,7 +520,6 @@ window.addEventListener('online',refreshRoom);
 window.addEventListener('classroom:update',refreshRoom);
 void initialize();
 
-// An orthographic point drawing of three database platters above a signal field.
 // The canvas is decorative and only redraws when its display size changes.
 function drawSignal() {
   const canvas = byId('signal');
@@ -503,6 +557,27 @@ function drawSignal() {
       dot(x+(row%2)*2.5,y,.55);
     }
     ctx.fill();
+  }
+  if (directoryRoute || scenarioId !== '1') {
+    const nodes = [[-121,-48],[-112,32],[-58,75],[122,29],[117,-52],[55,-85]];
+    for (const [x,y] of nodes) {
+      ctx.strokeStyle = 'rgba(230,225,255,.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x*.7,y); ctx.lineTo(x*.33,y*.46); ctx.stroke();
+      ctx.fillStyle = '#d7f58c'; ctx.beginPath(); dot(x,y,2.1); ctx.fill();
+      ctx.beginPath(); dot(x,y,5); ctx.stroke();
+    }
+    const shield = new Path2D();
+    shield.moveTo(0,-62); shield.quadraticCurveTo(25,-46,53,-44);
+    shield.lineTo(53,-12); shield.quadraticCurveTo(51,30,0,58);
+    shield.quadraticCurveTo(-51,30,-53,-12); shield.lineTo(-53,-44);
+    shield.quadraticCurveTo(-25,-46,0,-62); shield.closePath();
+    ctx.fillStyle = '#484195'; ctx.fill(shield);
+    ctx.strokeStyle = '#d6d3ff'; ctx.lineWidth = 2; ctx.stroke(shield);
+    ctx.save(); ctx.scale(.84,.84); ctx.strokeStyle = 'rgba(230,225,255,.58)'; ctx.setLineDash([2,4]); ctx.stroke(shield); ctx.restore();
+    ctx.strokeStyle = '#d7f58c'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-19,-4); ctx.lineTo(-5,10); ctx.lineTo(22,-18); ctx.stroke();
+    return;
   }
   const ring = (rx,ry,y,from,to,fill,r,count) => {
     ctx.fillStyle = fill; ctx.beginPath();

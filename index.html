@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#383487">
   <meta name="referrer" content="no-referrer">
-  <title>Защита базы данных предприятия · Киберпрактикум</title>
-  <meta name="description" content="Сценарий «Защита базы данных предприятия» курса «Основы выявления и реагирования на инциденты информационной безопасности».">
+  <title>Сценарии практикума · ТУСУР</title>
+  <meta name="description" content="Сценарии дистанционных занятий курса «Основы выявления и реагирования на инциденты информационной безопасности».">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=2">
-  <script src="./transport.js?v=2" defer></script>
+  <link rel="stylesheet" href="./style.css?v=4">
+  <script src="./transport.js?v=4" defer></script>
   <script src="./links.js?v=1" defer></script>
-  <script src="./app.js?v=3" defer></script>
+  <script src="./app.js?v=4" defer></script>
 </head>
 <body>
   <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -31,20 +31,21 @@
     <symbol id="i-page" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6Zm7 0v5h5m-9 4h6m-6 4h5"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   </svg>
-  <a class="skip" href="#workspace">К подсказкам</a>
+  <a class="skip" href="#workspace">К материалам занятия</a>
   <header class="mast"><div class="shell mast-inner">
     <div class="identity"><img class="university" src="./tusur.png" width="215" height="46" alt="ТУСУР"><span class="identity-rule"></span><span class="product">Киберпрактикум</span></div>
     <div class="mast-actions">
       <button id="references-button" class="link-button" type="button" hidden><svg class="icon"><use href="#i-book"/></svg><span>Материалы</span></button>
-      <span class="role"><svg class="icon"><use href="#i-user"/></svg><span id="role-text">Преподаватель</span></span>
+      <a href="./" id="catalog-link" class="catalog-link" hidden>Все сценарии</a>
+      <span class="role" id="role" hidden><svg class="icon"><use href="#i-user"/></svg><span id="role-text">Преподаватель</span></span>
     </div>
   </div></header>
   <main class="shell">
     <section class="hero" aria-labelledby="scenario-title">
       <canvas id="signal" aria-hidden="true"></canvas>
       <div class="hero-inner">
-        <div class="eyebrow hero-label"><span class="accent-mark"></span> СЦЕНАРИЙ 01</div>
-        <h1 id="scenario-title">Защита базы данных<br class="title-break"> предприятия</h1>
+        <div class="eyebrow hero-label"><span class="accent-mark"></span><span id="scenario-label">КУРС ТУСУРА</span></div>
+        <h1 id="scenario-title">Практикум по реагированию на инциденты</h1>
         <div class="hero-meta"><span><svg class="icon"><use href="#i-network"/></svg>Киберполигон Ampire</span><span><svg class="icon"><use href="#i-monitor"/></svg>Дистанционное занятие</span></div>
         <div class="room-controls" id="room-controls" hidden><button type="button" id="room-action" class="btn hero-button" disabled><svg class="icon"><use href="#i-play"/></svg>Начать занятие</button><span id="room-status"></span></div>
       </div>
@@ -52,6 +53,10 @@
     <div id="notice" class="notice" role="status" hidden></div>
     <div id="workspace" tabindex="-1">
       <p class="loading" id="loading" role="status">Загружаем занятие…</p>
+      <section id="directory" hidden aria-labelledby="directory-title">
+        <div class="section-title"><h2 id="directory-title">Выберите сценарий</h2></div>
+        <nav id="scenario-grid" class="scenario-grid" aria-label="Сценарии курса"></nav>
+      </section>
       <section id="teacher" class="teacher-layout" hidden aria-label="Управление подсказками">
         <aside class="stage-side">
           <div class="section-title"><h2>Этапы сценария</h2><span class="count" id="stage-count"></span></div>

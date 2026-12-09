@@ -8,8 +8,10 @@ window.classroomApi = (() => {
   const encoder = new TextEncoder();
   const retention = 12 * 60 * 60 * 1000;
   const rooms = new Map();
+  const scenario = new URL(document.baseURI).searchParams.get('scenario') ?? '1';
   let catalog;
   let cards;
+  let title;
 
   function failure(status, message) {
     return Object.assign(new Error(message), {status});
@@ -30,7 +32,10 @@ window.classroomApi = (() => {
     return response;
   }
   async function lessons() {
-    if (!catalog) catalog = fetchChecked(new URL('content.json?v=2', document.baseURI)).then(response => response.json()).then(data => {
+    if (!/^[1-6]$/.test(scenario)) throw failure(404, 'Сценарий не найден.');
+    const file = scenario === '1' ? 'content.json?v=2' : 'scenarios/' + scenario + '.json';
+    if (!catalog) catalog = fetchChecked(new URL(file, document.baseURI)).then(response => response.json()).then(data => {
+      title = data.title;
       cards = new Map(data.stages.flatMap(stage => stage.hints.map(card =>
         [card.id, {...card, stageId: stage.id, stageTitle: stage.title}]
       )));
@@ -38,9 +43,10 @@ window.classroomApi = (() => {
     }).catch(error => { catalog = undefined; throw error; });
     return catalog;
   }
-  function storageName(id) { return 'praktikum:state:v1:' + id; }
+  function scopedId(id) { return scenario === '1' ? id : 's' + scenario + ':' + id; }
+  function storageName(id) { return 'praktikum:state:v1:' + scopedId(id); }
   function signedBytes(id, record) {
-    const data = record.v === 2 ? ['praktikum-v2', id, record.revision, record.hintIds]
+    const data = record.v === 2 ? ['praktikum-v2', scopedId(id), record.revision, record.hintIds]
       : ['praktikum-v1', id, record.revision, record.hintId];
     return encoder.encode(JSON.stringify(data));
   }
@@ -50,7 +56,7 @@ window.classroomApi = (() => {
     return record.hintId === null ? [] : [record.hintId];
   }
   function validSelection(record) {
-    if (record.v === undefined) return record.hintId === null || cards.has(record.hintId);
+    if (record.v === undefined) return scenario === '1' && (record.hintId === null || cards.has(record.hintId));
     return record.v === 2 && Array.isArray(record.hintIds) && record.hintIds.length <= cards.size &&
       record.hintIds.every(id => cards.has(id)) && new Set(record.hintIds).size === record.hintIds.length;
   }
@@ -103,7 +109,7 @@ window.classroomApi = (() => {
         if (raw.length !== 65 || raw[0] !== 4 || encode(raw) !== id) throw Error();
         publicKey = await crypto.subtle.importKey('raw', raw, curve, false, ['verify']);
       } catch { throw failure(404, 'Некорректная ссылка занятия.'); }
-      const digest = await crypto.subtle.digest('SHA-256', raw);
+      const digest = await crypto.subtle.digest('SHA-256', scenario === '1' ? raw : encoder.encode(scopedId(id)));
       const room = {
         id, publicKey, url: relay + '/praktikum-' + encode(digest), version: 0, latest: null,
         lastPoll: 0, nextPoll: 0, poll: null, retryDelay: 10000, source: null, live: false,
@@ -176,13 +182,13 @@ window.classroomApi = (() => {
     const fresh = room.latest && Date.now() - timeOf(room.latest) <= retention;
     if (room.fresh !== fresh) { room.fresh = fresh; room.version++; }
     const activeHints = fresh ? idsOf(room.latest).map(id => cards.get(id)) : [];
-    return {id: room.id, activeHints, active: activeHints.at(-1) || null, revision: room.version};
+    return {id: room.id, scenarioTitle: title, activeHints, active: activeHints.at(-1) || null, revision: room.version};
   }
   function enqueue(room, task) {
     // Serialize writes in this tab and across other teacher tabs on the same origin.
     const result = room.write.then(() => {
       const locks = window.navigator?.locks;
-      return locks ? locks.request('praktikum:write:' + room.id, task) : task();
+      return locks ? locks.request('praktikum:write:' + scopedId(room.id), task) : task();
     });
     room.write = result.catch(() => {});
     return result;
