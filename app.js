@@ -8,7 +8,7 @@ let student = Boolean(roomId && !teacherKey);
 let outline;
 let stageIndex = 0;
 let hintIndex = 0;
-let active = null;
+let activeHints = [];
 let revision = -1;
 let busy = false;
 let polling = false;
@@ -67,6 +67,61 @@ function amount(n) {
 function setRole() {
   byId('role-text').textContent = student ? 'Участник' : 'Преподаватель';
   byId('room-controls').hidden = student;
+  if (student) byId('teacher')?.remove();
+}
+
+function textElement(tag, value, className) {
+  const element = document.createElement(tag);
+  element.textContent = value;
+  if (className) element.className = className;
+  return element;
+}
+
+function renderExtra(container, hint) {
+  container.replaceChildren();
+  if (hint.steps?.length) {
+    const steps = document.createElement('ol');
+    steps.className = 'solution-steps';
+    for (const step of hint.steps) {
+      const item = document.createElement('li');
+      for (const [index, part] of step.split('`').entries()) {
+        item.append(index % 2 ? textElement('code', part) : document.createTextNode(part));
+      }
+      steps.append(item);
+    }
+    container.append(steps);
+  }
+  if (hint.result) {
+    const result = textElement('p', '', 'solution-result');
+    result.append(textElement('strong', 'Проверка результата'), document.createTextNode(hint.result));
+    container.append(result);
+  }
+  if (hint.image) {
+    const figure = document.createElement('figure');
+    figure.className = 'hint-figure';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'image-link';
+    open.setAttribute('aria-label', 'Увеличить скриншот. ' + hint.image.alt);
+    const image = document.createElement('img');
+    image.src = hint.image.src;
+    image.alt = hint.image.alt;
+    image.loading = 'lazy';
+    open.append(image);
+    open.addEventListener('click', () => {
+      const dialog = byId('image-dialog');
+      dialog.dataset.card = hint.id;
+      byId('image-full').src = hint.image.src;
+      byId('image-full').alt = hint.image.alt;
+      byId('image-full').style.width = image.naturalWidth ? Math.round(image.naturalWidth * 1.6) + 'px' : 'auto';
+      byId('image-caption').textContent = hint.image.caption || '';
+      dialog.showModal();
+    });
+    const caption = textElement('figcaption', hint.image.caption || '');
+    caption.append(textElement('span', 'Нажмите, чтобы увеличить', 'zoom-note'));
+    figure.append(open, caption);
+    container.append(figure);
+  }
 }
 
 function renderStages() {
@@ -116,7 +171,14 @@ function renderSelection(newStage) {
       const tab = document.createElement('button');
       tab.type = 'button';
       tab.className = 'hint-tab';
-      tab.textContent = 'Подсказка ' + (index + 1);
+      if (card.kind === 'solution') {
+        const solutions = stage.hints.filter(item => item.kind === 'solution');
+        tab.textContent = solutions.length === 1 ? 'Что сделать' : 'Решение ' + (solutions.indexOf(card) + 1);
+        tab.classList.add('solution-tab');
+      } else {
+        tab.textContent = 'Подсказка ' + (index + 1);
+      }
+      tab.title = card.title;
       tab.addEventListener('click',() => { hintIndex = index; renderSelection(false); });
       tabs.append(tab);
     });
@@ -127,6 +189,7 @@ function renderSelection(newStage) {
   });
   byId('hint-title').textContent = hint.title;
   byId('hint-text').textContent = hint.text;
+  renderExtra(byId('hint-extra'), hint);
   byId('hint-source').textContent = hint.source || '';
   byId('source-details').hidden = !hint.source;
   byId('source-details').open = false;
@@ -139,41 +202,95 @@ function renderControls() {
   roomButton.disabled = busy;
   buttonLabel(roomButton,roomId ? 'share' : 'play',roomId ? 'Ссылка для участников' : 'Начать занятие');
   byId('room-status').textContent = roomId ? 'Занятие идёт' : '';
-  const showing = Boolean(active && active.id === hintNow().id);
+  const showing = activeHints.some(card => card.id === hintNow().id);
   const publish = byId('publish');
   publish.disabled = busy || showing;
   buttonLabel(publish,showing ? 'check' : 'broadcast',showing ? 'Показано участникам' : 'Показать участникам');
-  byId('hide').hidden = !active;
+  byId('hide').hidden = !showing;
   byId('hide').disabled = busy;
+  byId('hide-all').disabled = busy;
+  Array.from(byId('hint-list').children).forEach((tab, index) => {
+    const card = stageNow().hints[index];
+    const visible = activeHints.some(item => item.id === card.id);
+    tab.classList.toggle('is-open', visible);
+    tab.setAttribute('aria-label', tab.textContent + '. ' + card.title + (visible ? '. Видно группе.' : ''));
+  });
   byId('preview-label').textContent = showing ? 'На экране участников' : 'Предпросмотр';
   byId('broadcast-state').textContent = !roomId ? 'При первом показе откроется занятие для группы.'
-    : active ? 'Участники видят «' + active.title + '».' : 'Участники ожидают подсказку.';
+    : activeHints.length ? 'На экране группы · ' + amount(activeHints.length) : 'Участники ожидают подсказку.';
+}
+
+function selectOpenCard(card) {
+  const s = outline.stages.findIndex(stage => stage.id === card.stageId);
+  if (s < 0) return;
+  const h = outline.stages[s].hints.findIndex(item => item.id === card.id);
+  if (h < 0) return;
+  stageIndex = s;
+  hintIndex = h;
+  renderSelection(true);
+}
+
+function renderOpenList() {
+  byId('open-cards').hidden = !activeHints.length;
+  byId('open-summary').textContent = 'Открытые подсказки (' + activeHints.length + ')';
+  const list = byId('open-list');
+  list.replaceChildren();
+  for (const card of activeHints) {
+    const item = document.createElement('li');
+    const select = textElement('button', card.title, 'open-item');
+    select.type = 'button';
+    select.addEventListener('click', () => {
+      selectOpenCard(card);
+      byId('hint-title').scrollIntoView({block:'center'});
+    });
+    item.append(select);
+    list.append(item);
+  }
+}
+
+function studentCard(card) {
+  const article = document.createElement('article');
+  article.className = 'student-card';
+  article.dataset.hint = card.id;
+  const type = card.kind === 'solution' ? 'Пошаговое решение' : 'Подсказка';
+  const label = textElement('div', type + ' · ' + card.stageTitle, 'kicker');
+  const heading = textElement('h3', card.title);
+  const body = textElement('p', card.text, 'hint-text');
+  const extra = document.createElement('div');
+  renderExtra(extra, card);
+  article.append(label, heading, body, extra);
+  return article;
 }
 
 function renderStudent() {
-  byId('student-stage').textContent = active ? active.stageTitle : '';
-  byId('student-stage').hidden = !active;
-  byId('student-title').textContent = active ? active.title : 'Ожидаем подсказку';
-  byId('student-text').textContent = active ? active.text : 'Когда преподаватель откроет карточку, она появится здесь автоматически.';
-  byId('student-source').textContent = active?.source || '';
-  byId('student-details').open = false;
-  byId('student-details').hidden = !active?.source;
-  byId('student-icon').firstElementChild.setAttribute('href',active ? '#i-bulb' : '#i-broadcast');
+  const list = byId('student-list');
+  const ids = new Set(activeHints.map(card => card.id));
+  // Keep the existing cards in place while someone reads, zooms or uses the keyboard.
+  for (const article of Array.from(list.children)) {
+    if (!ids.has(article.dataset.hint)) article.remove();
+  }
+  activeHints.forEach((card, index) => {
+    if (list.children[index]?.dataset.hint === card.id) return;
+    const existing = Array.from(list.children).find(article => article.dataset.hint === card.id);
+    list.insertBefore(existing || studentCard(card), list.children[index] || null);
+  });
+  byId('student-waiting').hidden = ids.size > 0;
+  byId('student-count').hidden = !ids.size;
+  byId('student-count').textContent = amount(ids.size);
+  const dialog = byId('image-dialog');
+  if (dialog.open && !ids.has(dialog.dataset.card)) dialog.close();
 }
 
 function acceptState(state) {
   if (state.id !== roomId || state.revision <= revision) return;
   const first = revision < 0;
   revision = state.revision;
-  active = state.active || null;
+  activeHints = state.activeHints ?? (state.active ? [state.active] : []);
   if (student) {
     renderStudent();
   } else if (outline) {
-    if (first && active) {
-      const s = outline.stages.findIndex(item => item.id === active.stageId);
-      const h = s < 0 ? -1 : outline.stages[s].hints.findIndex(item => item.id === active.id);
-      if (h >= 0) { stageIndex = s; hintIndex = h; renderSelection(true); }
-    }
+    if (first && activeHints.length) selectOpenCard(activeHints.at(-1));
+    renderOpenList();
     renderControls();
   }
 }
@@ -265,10 +382,10 @@ async function runAction(action,message) {
   } finally { busy = false; renderControls(); }
 }
 
-async function publishHint(hintId) {
+async function updateHints(body) {
   await runAction(async () => {
     await ensureRoom();
-    const state = await api(roomPath(),{method:'PUT',body:{hintId},auth:true});
+    const state = await api(roomPath(),{method:'PUT',body,auth:true});
     acceptState(state);
   },'Не удалось подтвердить обновление экрана. Проверьте связь и повторите действие.');
 }
@@ -305,8 +422,10 @@ async function initialize() {
 }
 
 byId('room-action').addEventListener('click',roomAction);
-byId('publish').addEventListener('click',() => publishHint(hintNow().id));
-byId('hide').addEventListener('click',() => publishHint(null));
+byId('publish').addEventListener('click',() => updateHints({hintId:hintNow().id}));
+byId('hide').addEventListener('click',() => updateHints({removeHintId:hintNow().id}));
+byId('hide-all').addEventListener('click',() => updateHints({hintId:null}));
+byId('close-image').addEventListener('click',() => byId('image-dialog').close());
 byId('references-button').addEventListener('click',() => byId('materials').showModal());
 byId('close-materials').addEventListener('click',() => byId('materials').close());
 byId('close-share').addEventListener('click',() => byId('share-dialog').close());

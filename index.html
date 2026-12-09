@@ -6,10 +6,11 @@
   <meta name="theme-color" content="#383487">
   <meta name="referrer" content="no-referrer">
   <title>Защита базы данных предприятия · Киберпрактикум</title>
+  <meta name="description" content="Сценарий «Защита базы данных предприятия» курса «Основы выявления и реагирования на инциденты информационной безопасности».">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css">
-  <script src="./transport.js" defer></script>
-  <script src="./app.js" defer></script>
+  <link rel="stylesheet" href="./style.css?v=2">
+  <script src="./transport.js?v=2" defer></script>
+  <script src="./app.js?v=2" defer></script>
 </head>
 <body>
   <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -60,29 +61,36 @@
           <div class="hint-panel">
             <div class="hint-heading"><div class="kicker" id="stage-meta"></div><h3 id="stage-title"></h3><p class="desc" id="stage-summary"></p></div>
             <div id="hint-list" class="hint-tabs" role="group" aria-label="Выбор подсказки"></div>
+            <div class="hint-actions"><button type="button" class="btn primary" id="publish"><svg class="icon"><use href="#i-broadcast"/></svg>Показать участникам</button><button type="button" class="btn secondary" id="hide" hidden><svg class="icon"><use href="#i-hide"/></svg>Скрыть эту подсказку</button></div>
+            <p class="broadcast-state" id="broadcast-state" role="status"></p>
             <div class="hint-sheet" aria-live="polite">
               <div class="sheet-label"><svg class="icon"><use href="#i-bulb"/></svg><span id="preview-label">Предпросмотр</span></div>
               <h4 id="hint-title"></h4><p class="hint-text" id="hint-text"></p>
+              <div id="hint-extra"></div>
               <details id="source-details"><summary>Источник подсказки</summary><p id="hint-source"></p></details>
             </div>
-            <div class="hint-actions"><button type="button" class="btn primary" id="publish"><svg class="icon"><use href="#i-broadcast"/></svg>Показать участникам</button><button type="button" class="btn secondary" id="hide" hidden><svg class="icon"><use href="#i-hide"/></svg>Скрыть</button></div>
-            <p class="broadcast-state" id="broadcast-state" role="status"></p>
+            <details class="open-cards" id="open-cards" hidden><summary id="open-summary">Открытые подсказки</summary><ul id="open-list"></ul><button class="btn secondary" id="hide-all" type="button">Скрыть все подсказки</button></details>
           </div>
         </section>
       </section>
       <section id="student" hidden aria-labelledby="student-heading">
-        <div class="section-title"><h2 id="student-heading">Экран участника</h2><span class="sync" id="sync"></span></div>
-        <div class="student-card" aria-live="polite" aria-atomic="true">
-          <div class="student-symbol"><svg class="icon" id="student-icon"><use href="#i-broadcast"/></svg></div>
-          <div class="kicker" id="student-stage"></div><h3 id="student-title"></h3><p class="hint-text" id="student-text"></p>
-          <details id="student-details" hidden><summary>Источник подсказки</summary><p id="student-source"></p></details>
+        <div class="section-title"><h2 id="student-heading">Подсказки занятия</h2><span class="sync" id="sync"></span></div>
+        <p id="student-count" class="student-count" role="status" hidden></p>
+        <div class="student-card" id="student-waiting">
+          <div class="student-symbol"><svg class="icon"><use href="#i-broadcast"/></svg></div>
+          <h3>Ожидаем подсказку</h3><p class="hint-text">Когда преподаватель откроет карточку, она появится здесь автоматически.</p>
         </div>
+        <div id="student-list" class="student-list"></div>
       </section>
     </div>
     <noscript><p class="notice">Включите JavaScript в браузере, чтобы открыть подсказки занятия.</p></noscript>
   </main>
-  <footer class="shell footer"><span>Киберпрактикум</span><a href="https://design.tusur.ru/" target="_blank" rel="noopener noreferrer">Фирменный стиль ТУСУРа</a></footer>
+  <footer class="shell footer">
+    <div class="course-line"><span>Курс</span><p>Основы выявления и реагирования на инциденты информационной безопасности</p></div>
+    <a class="course-link" href="https://sdo.fb.tusur.ru/login/?lang=ru" target="_blank" rel="noopener noreferrer">Перейти в СДО ТУСУРа</a>
+  </footer>
   <dialog id="materials"><div class="dialog-body"><div class="dialog-head"><h2>Материалы</h2><button class="icon-button" aria-label="Закрыть материалы" id="close-materials" type="button"><svg class="icon"><use href="#i-close"/></svg></button></div><div id="reference-list"></div></div></dialog>
   <dialog id="share-dialog"><div class="dialog-body"><div class="dialog-head"><h2>Ссылка для участников</h2><button class="icon-button" aria-label="Закрыть ссылку" id="close-share" type="button"><svg class="icon"><use href="#i-close"/></svg></button></div><label for="share-url">Скопируйте ссылку в чат занятия.</label><input id="share-url" class="share-input" type="text" readonly></div></dialog>
+  <dialog id="image-dialog" aria-labelledby="image-heading"><div class="dialog-body"><div class="dialog-head"><h2 id="image-heading">Скриншот стенда</h2><button class="icon-button" aria-label="Закрыть изображение" id="close-image" type="button" autofocus><svg class="icon"><use href="#i-close"/></svg></button></div><div class="image-scroll"><img id="image-full" alt=""></div><p id="image-caption"></p></div></dialog>
 </body>
 </html>

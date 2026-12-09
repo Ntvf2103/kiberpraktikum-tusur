@@ -30,7 +30,7 @@ window.classroomApi = (() => {
     return response;
   }
   async function lessons() {
-    if (!catalog) catalog = fetchChecked(new URL('content.json', document.baseURI)).then(response => response.json()).then(data => {
+    if (!catalog) catalog = fetchChecked(new URL('content.json?v=2', document.baseURI)).then(response => response.json()).then(data => {
       cards = new Map(data.stages.flatMap(stage => stage.hints.map(card =>
         [card.id, {...card, stageId: stage.id, stageTitle: stage.title}]
       )));
@@ -39,8 +39,20 @@ window.classroomApi = (() => {
     return catalog;
   }
   function storageName(id) { return 'praktikum:state:v1:' + id; }
-  function signedBytes(id, revision, hintId) {
-    return encoder.encode(JSON.stringify(['praktikum-v1', id, revision, hintId]));
+  function signedBytes(id, record) {
+    const data = record.v === 2 ? ['praktikum-v2', id, record.revision, record.hintIds]
+      : ['praktikum-v1', id, record.revision, record.hintId];
+    return encoder.encode(JSON.stringify(data));
+  }
+  function idsOf(record) {
+    if (!record) return [];
+    if (record.v === 2) return record.hintIds;
+    return record.hintId === null ? [] : [record.hintId];
+  }
+  function validSelection(record) {
+    if (record.v === undefined) return record.hintId === null || cards.has(record.hintId);
+    return record.v === 2 && Array.isArray(record.hintIds) && record.hintIds.length <= cards.size &&
+      record.hintIds.every(id => cards.has(id)) && new Set(record.hintIds).size === record.hintIds.length;
   }
   function timeOf(record) { return Math.floor(record.revision / 1024); }
   function isNewer(next, previous) {
@@ -51,7 +63,7 @@ window.classroomApi = (() => {
 
   async function accept(room, record, local = false) {
     if (!record || !Number.isSafeInteger(record.revision) || record.revision <= 0 ||
-      !(record.hintId === null || cards.has(record.hintId)) ||
+      !validSelection(record) ||
       typeof record.signature !== 'string' || record.signature.length !== 86 || !isNewer(record, room.latest)) return false;
     // An attacker can repost an old valid message to the public relay; the signed timestamp limits replays.
     const age = Date.now() - timeOf(record);
@@ -59,13 +71,26 @@ window.classroomApi = (() => {
     let verified = false;
     try {
       verified = await crypto.subtle.verify(algorithm, room.publicKey, decode(record.signature),
-        signedBytes(room.id, record.revision, record.hintId));
+        signedBytes(room.id, record));
     } catch { return false; }
     if (!verified || !isNewer(record, room.latest)) return false;
-    room.latest = {revision: record.revision, hintId: record.hintId, signature: record.signature};
+    room.latest = record.v === 2
+      ? {v: 2, revision: record.revision, hintIds: [...record.hintIds], signature: record.signature}
+      : {revision: record.revision, hintId: record.hintId, signature: record.signature};
     room.version++;
-    try { localStorage.setItem(storageName(room.id), JSON.stringify(room.latest)); } catch {}
+    try {
+      const name = storageName(room.id);
+      if (isNewer(room.latest, JSON.parse(localStorage.getItem(name)))) {
+        localStorage.setItem(name, JSON.stringify(room.latest));
+      }
+    } catch {}
     return true;
+  }
+  async function restore(room) {
+    try {
+      const record = JSON.parse(localStorage.getItem(storageName(room.id)));
+      await accept(room, record, true);
+    } catch {}
   }
   async function roomFor(id) {
     await lessons();
@@ -84,10 +109,7 @@ window.classroomApi = (() => {
         lastPoll: 0, nextPoll: 0, poll: null, retryDelay: 10000, source: null, live: false,
         streamRetry: 0, signingKey: null, signedWith: null, write: Promise.resolve()
       };
-      try {
-        const saved = JSON.parse(localStorage.getItem(storageName(id)));
-        await accept(room, saved, true);
-      } catch {}
+      await restore(room);
       return room;
     })();
     rooms.set(id, opening);
@@ -106,9 +128,9 @@ window.classroomApi = (() => {
   }
   async function ingest(room, line) {
     try {
-      if (typeof line !== 'string' || line.length > 3000) return false;
+      if (typeof line !== 'string' || line.length > 7000) return false;
       const envelope = JSON.parse(line);
-      if (envelope.event !== 'message' || typeof envelope.message !== 'string' || envelope.message.length > 700) return false;
+      if (envelope.event !== 'message' || typeof envelope.message !== 'string' || envelope.message.length > 4000) return false;
       return await accept(room, JSON.parse(envelope.message));
     } catch { return false; }
   }
@@ -125,11 +147,11 @@ window.classroomApi = (() => {
       room.streamRetry = Date.now() + 30000;
     };
   }
-  async function sync(room) {
+  async function sync(room, force = false) {
     if (room.poll) return room.poll;
     if (room.lastPoll) subscribe(room);
-    if (room.live && room.lastPoll) return;
-    if (Date.now() < room.nextPoll) {
+    if (!force && room.live && room.lastPoll) return;
+    if (!force && Date.now() < room.nextPoll) {
       if (room.lastPoll && Date.now() - room.lastPoll <= 35000) return;
       throw failure(503, 'Восстанавливаем соединение.');
     }
@@ -151,21 +173,25 @@ window.classroomApi = (() => {
     return room.poll;
   }
   function state(room) {
-    const hint = room.latest && Date.now() - timeOf(room.latest) <= retention ? room.latest.hintId : null;
-    // Expiration can switch a locally cached active hint to waiting without another network message.
-    if (room.visible !== hint) { room.visible = hint; room.version++; }
-    return {id: room.id, active: cards.get(hint) || null, revision: room.version};
+    const fresh = room.latest && Date.now() - timeOf(room.latest) <= retention;
+    if (room.fresh !== fresh) { room.fresh = fresh; room.version++; }
+    const activeHints = fresh ? idsOf(room.latest).map(id => cards.get(id)) : [];
+    return {id: room.id, activeHints, active: activeHints.at(-1) || null, revision: room.version};
   }
   function enqueue(room, task) {
-    const result = room.write.then(task);
+    // Serialize writes in this tab and across other teacher tabs on the same origin.
+    const result = room.write.then(() => {
+      const locks = window.navigator?.locks;
+      return locks ? locks.request('praktikum:write:' + room.id, task) : task();
+    });
     room.write = result.catch(() => {});
     return result;
   }
-  async function publish(room, hintId) {
+  async function publish(room, hintIds) {
     const random = crypto.getRandomValues(new Uint16Array(1))[0] % 1024;
     const revision = Math.max(Date.now() * 1024 + random, (room.latest?.revision || 0) + 1);
-    const signature = encode(await crypto.subtle.sign(algorithm, room.signingKey, signedBytes(room.id, revision, hintId)));
-    const record = {revision, hintId, signature};
+    const record = {v: 2, revision, hintIds};
+    record.signature = encode(await crypto.subtle.sign(algorithm, room.signingKey, signedBytes(room.id, record)));
     const response = await fetchChecked(room.url, {method: 'POST', body: JSON.stringify(record)});
     const receipt = await response.json();
     if (receipt.event !== 'message' || receipt.message !== JSON.stringify(record)) throw failure(503, 'Публикация не подтверждена.');
@@ -174,9 +200,29 @@ window.classroomApi = (() => {
     return state(room);
   }
   function renewIfNeeded(room) {
+    const fresh = () => room.latest && Date.now() - timeOf(room.latest) < retention - 3600000;
+    if (fresh()) return;
     return enqueue(room, async () => {
-      if (room.latest && Date.now() - timeOf(room.latest) < retention - 3600000) return;
-      await publish(room, room.latest?.hintId ?? null);
+      await restore(room);
+      await sync(room, true);
+      if (!fresh()) await publish(room, idsOf(room.latest));
+    });
+  }
+  function update(room, body) {
+    if (!body || Object.hasOwn(body, 'hintId') === Object.hasOwn(body, 'removeHintId')) {
+      throw failure(400, 'Неизвестная операция с подсказками.');
+    }
+    const remove = Object.hasOwn(body, 'removeHintId');
+    const id = remove ? body.removeHintId : body.hintId;
+    const clear = !remove && id === null;
+    if (!clear && !cards.has(id)) throw failure(400, 'Неизвестная подсказка.');
+    return enqueue(room, async () => {
+      await restore(room);
+      await sync(room, true);
+      const previous = idsOf(room.latest);
+      if (clear) return previous.length ? publish(room, []) : state(room);
+      if (remove) return previous.includes(id) ? publish(room, previous.filter(hint => hint !== id)) : state(room);
+      return previous.includes(id) ? state(room) : publish(room, [...previous, id]);
     });
   }
 
@@ -189,7 +235,7 @@ window.classroomApi = (() => {
       const room = await roomFor(id);
       room.signingKey = pair.privateKey;
       room.signedWith = secret;
-      await publish(room, null);
+      await publish(room, []);
       return {id, key: secret};
     }
     const route = /^\/api\/rooms\/([A-Za-z0-9_-]{87})(\/manage)?$/.exec(path);
@@ -210,9 +256,7 @@ window.classroomApi = (() => {
       return state(room);
     }
     if (method === 'PUT' && !route[2]) {
-      const hintId = body?.hintId;
-      if (hintId !== null && !cards.has(hintId)) throw failure(400, 'Неизвестная подсказка.');
-      return enqueue(room, () => publish(room, hintId));
+      return update(room, body);
     }
     throw failure(405, 'Неподдерживаемая операция.');
   };

@@ -84,7 +84,37 @@ h2 { font-size: clamp(1.45rem,1.9vw,1.8rem); line-height: 1.2; font-weight: 650 
 details { color: #646479; margin-top: 12px; font-size: .8125rem }
 summary { cursor: pointer; width: fit-content }
 details p { margin-top: 7px }
-.hint-actions { gap: 8px; flex-wrap: wrap; margin-top: 18px }
+.course-line { flex: 1 1 320px; min-width: 0; max-width: 72ch; font-size: .92rem; color: var(--ink); line-height: 1.5 }
+.course-line span { display: block; font-size: .79rem; color: var(--muted); margin-bottom: 3px }
+.footer .course-link { flex: 0 0 auto; font-size: .875rem; color: var(--brand); padding-block: 8px; text-underline-offset: 3px }
+.hint-actions { gap: 8px; flex-wrap: wrap }
+.hint-actions + .broadcast-state { margin: 8px 0 16px }
+.hint-tab.is-open::after { content: '✓'; margin-left: .4em; color: #386530; font-weight: 700 }
+.hint-tab.solution-tab { border-style: dashed; color: var(--brand) }
+.hint-tab.solution-tab.selected { border-style: solid }
+.open-cards { margin-top: 17px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--ink); font-size: .9rem }
+.open-cards summary { font-weight: 600 }
+.open-cards ul { margin: 10px 0 14px; padding-inline-start: 1.25rem }
+.open-item { font: inherit; text-align: left; color: var(--brand); border: 0; background: transparent; padding: 3px 1px; text-decoration: underline; text-underline-offset: 3px }
+.solution-steps { padding-left: 1.65rem; margin-block: 14px 0; line-height: 1.6 }
+.solution-steps li { padding-left: .2rem; margin-block: .4rem; overflow-wrap: anywhere }
+.solution-steps li::marker { font-weight: 700; color: var(--brand) }
+.solution-steps code { font: .94em/1.5 Consolas, monospace; background: #eae8f5; color: #322e69; padding: 1px 3px; border-radius: 3px; overflow-wrap: anywhere }
+.solution-result { margin: 16px 0 0; padding: 8px 0 8px 14px; border-left: 3px solid #827daf; color: #48465f; line-height: 1.55 }
+.solution-result strong { display: block; color: var(--ink); font-size: .86rem; margin-bottom: 3px }
+.hint-figure { margin: 18px 0 0; max-width: 760px }
+.image-link { display: block; max-width: 100%; padding: 5px; background: white; border: 1px solid var(--border); border-radius: 8px; cursor: zoom-in }
+.image-link:hover { border-color: #928eb8 }
+.image-link img { display: block; width: auto; height: auto; max-width: 100%; max-height: 310px; object-fit: contain; border-radius: 4px }
+.hint-figure figcaption, #image-caption { font-size: .84rem; color: var(--muted); line-height: 1.55; margin-top: 6px }
+.zoom-note { display: block; color: var(--brand); font-size: .8rem }
+#image-dialog { width: fit-content; max-width: 94vw }
+.image-scroll { overflow: auto; max-width: 100%; max-height: 65vh }
+#image-full { display: block; max-width: none; width: auto; height: auto }
+.student-count { font-size: .92rem; color: var(--muted); margin: -5px 0 12px }
+.student-list { display: grid; gap: 14px; min-width: 0 }
+.student-list .student-card { min-width: 0; min-height: auto; padding: clamp(20px,2.6vw,36px) }
+.student-list .student-card .solution-steps, .student-list .student-card .solution-result { max-width: 75ch }
 .primary { color: white; background: var(--brand) }
 .primary:hover:enabled { background: #302c77 }
 .primary:disabled { background: #e8e7f2; color: #595674 }
