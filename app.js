@@ -133,11 +133,6 @@ function renderExtra(container, hint) {
     }
     container.append(steps);
   }
-  if (hint.result) {
-    const result = textElement('p', '', 'solution-result');
-    result.append(textElement('strong', 'Проверка результата'), document.createTextNode(hint.result));
-    container.append(result);
-  }
   if (hint.image) {
     const figure = document.createElement('figure');
     figure.className = 'hint-figure';
@@ -232,9 +227,6 @@ function renderSelection(newStage) {
   byId('hint-title').textContent = hint.title;
   byId('hint-text').textContent = hint.text;
   renderExtra(byId('hint-extra'), hint);
-  byId('hint-source').textContent = hint.source || '';
-  byId('source-details').hidden = !hint.source;
-  byId('source-details').open = false;
   renderControls();
 }
 
@@ -335,20 +327,6 @@ function acceptState(state) {
     renderOpenList();
     renderControls();
   }
-}
-
-function renderReferences() {
-  const list = byId('reference-list');
-  list.replaceChildren();
-  for (const ref of outline.references || []) {
-    const linked = typeof ref.url === 'string' && /^https?:\/\//i.test(ref.url);
-    const item = document.createElement(linked ? 'a' : 'p');
-    item.className = 'reference';
-    if (linked) { item.href = ref.url; item.target = '_blank'; item.rel = 'noopener noreferrer'; }
-    item.textContent = ref.title;
-    list.append(item);
-  }
-  byId('references-button').hidden = !list.children.length;
 }
 
 async function refreshRoom() {
@@ -480,7 +458,6 @@ async function initialize() {
     setScenarioTitle(outline.title);
     renderStages();
     renderSelection(true);
-    renderReferences();
     byId('teacher').hidden = false;
     byId('loading').hidden = true;
     showNotice();
@@ -509,8 +486,6 @@ byId('publish').addEventListener('click',() => updateHints({hintId:hintNow().id}
 byId('hide').addEventListener('click',() => updateHints({removeHintId:hintNow().id}));
 byId('hide-all').addEventListener('click',() => updateHints({hintId:null}));
 byId('close-image').addEventListener('click',() => byId('image-dialog').close());
-byId('references-button').addEventListener('click',() => byId('materials').showModal());
-byId('close-materials').addEventListener('click',() => byId('materials').close());
 byId('close-share').addEventListener('click',() => byId('share-dialog').close());
 for (const modal of document.querySelectorAll('dialog')) {
   modal.addEventListener('click',event => { if (event.target === modal) modal.close(); });

@@ -33,7 +33,7 @@ window.classroomApi = (() => {
   }
   async function lessons() {
     if (!/^[1-6]$/.test(scenario)) throw failure(404, 'Сценарий не найден.');
-    const file = scenario === '1' ? 'content.json?v=3' : 'scenarios/' + scenario + '.json?v=2';
+    const file = scenario === '1' ? 'content.json?v=4' : 'scenarios/' + scenario + '.json?v=3';
     if (!catalog) catalog = fetchChecked(new URL(file, document.baseURI)).then(response => response.json()).then(data => {
       title = data.title;
       cards = new Map(data.stages.flatMap(stage => stage.hints.map(card =>
@@ -52,13 +52,15 @@ window.classroomApi = (() => {
   }
   function idsOf(record) {
     if (!record) return [];
-    if (record.v === 2) return record.hintIds;
-    return record.hintId === null ? [] : [record.hintId];
+    // A signed room snapshot may also contain cards retired in a later course revision.
+    const ids = record.v === 2 ? record.hintIds : [record.hintId];
+    return ids.filter(id => cards.has(id));
   }
   function validSelection(record) {
-    if (record.v === undefined) return scenario === '1' && (record.hintId === null || cards.has(record.hintId));
-    return record.v === 2 && Array.isArray(record.hintIds) && record.hintIds.length <= cards.size &&
-      record.hintIds.every(id => cards.has(id)) && new Set(record.hintIds).size === record.hintIds.length;
+    const isId = id => typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(id);
+    if (record.v === undefined) return scenario === '1' && (record.hintId === null || isId(record.hintId));
+    return record.v === 2 && Array.isArray(record.hintIds) && record.hintIds.length <= 128 &&
+      record.hintIds.every(isId) && new Set(record.hintIds).size === record.hintIds.length;
   }
   function timeOf(record) { return Math.floor(record.revision / 1024); }
   function isNewer(next, previous) {

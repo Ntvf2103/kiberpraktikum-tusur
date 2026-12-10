@@ -16,7 +16,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visibl
 button, h1, h2, h3, h4, p { margin: 0 }
 .shell { max-width: 1344px; padding-inline: clamp(20px,4.7vw,72px); margin-inline: auto }
 .mast { background: white; border-bottom: 1px solid var(--border) }
-.mast-inner,.identity,.mast-actions,.role,.link-button,.hero-meta,.hero-meta span,.room-controls,.btn,.section-title,.kicker,.sheet-label,.hint-actions,.dialog-head,.icon-button,.footer { display: flex; align-items: center }
+.mast-inner,.identity,.mast-actions,.role,.hero-meta,.hero-meta span,.room-controls,.btn,.section-title,.kicker,.sheet-label,.hint-actions,.dialog-head,.icon-button,.footer { display: flex; align-items: center }
 .mast-inner { min-height: 73px; justify-content: space-between; gap: 20px }
 .identity { gap: 22px; white-space: nowrap }
 .university { width: 118px; height: auto; display: block }
@@ -25,8 +25,7 @@ button, h1, h2, h3, h4, p { margin: 0 }
 .mast-actions { gap: 26px; font-size: .875rem }
 .role { gap: 8px; color: var(--brand); background: #f2f1fa; border: 1px solid #e6e4f3; border-radius: 30px; padding: 6px 12px; font-weight: 600; font-size: .8125rem }
 .role .icon { width: 16px; height: 16px }
-.link-button { background: transparent; border: 0; color: #53546c; font-size: .875rem; gap: 8px; padding: 7px 0 }
-.link-button:hover,.footer a:hover { color: var(--brand); text-decoration: underline }
+.footer a:hover { color: var(--brand); text-decoration: underline }
 .icon { width: 20px; height: 20px; display: inline-block; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
 .icon-library { position: absolute; width: 0; height: 0; overflow: hidden }
 .skip { position: absolute; z-index: 3; left: 16px; top: -90px; padding: 12px; background: white; color: var(--brand) }
@@ -93,7 +92,6 @@ h2 { font-size: clamp(1.45rem,1.9vw,1.8rem); line-height: 1.2; font-weight: 650 
 .hint-text { color: #464960; font-size: 1rem; line-height: 1.62; white-space: pre-line; overflow-wrap: anywhere }
 details { color: #646479; margin-top: 12px; font-size: .8125rem }
 summary { cursor: pointer; width: fit-content }
-details p { margin-top: 7px }
 .course-line { flex: 1 1 320px; min-width: 0; max-width: 72ch; font-size: .92rem; color: var(--ink); line-height: 1.5 }
 .course-line span { display: block; font-size: .79rem; color: var(--muted); margin-bottom: 3px }
 .footer .course-link { flex: 0 0 auto; font-size: .875rem; color: var(--brand); padding-block: 8px; text-underline-offset: 3px }
@@ -110,8 +108,6 @@ details p { margin-top: 7px }
 .solution-steps li { padding-left: .2rem; margin-block: .4rem; overflow-wrap: anywhere }
 .solution-steps li::marker { font-weight: 700; color: var(--brand) }
 .solution-steps code { font: .94em/1.5 Consolas, monospace; background: #eae8f5; color: #322e69; padding: 1px 3px; border-radius: 3px; overflow-wrap: anywhere }
-.solution-result { margin: 16px 0 0; padding: 8px 0 8px 14px; border-left: 3px solid #827daf; color: #48465f; line-height: 1.55 }
-.solution-result strong { display: block; color: var(--ink); font-size: .86rem; margin-bottom: 3px }
 .hint-figure { margin: 18px 0 0; max-width: 760px }
 .image-link { display: block; max-width: 100%; padding: 5px; background: white; border: 1px solid var(--border); border-radius: 8px; cursor: zoom-in }
 .image-link:hover { border-color: #928eb8 }
@@ -124,7 +120,7 @@ details p { margin-top: 7px }
 .student-count { font-size: .92rem; color: var(--muted); margin: -5px 0 12px }
 .student-list { display: grid; gap: 14px; min-width: 0 }
 .student-list .student-card { min-width: 0; min-height: auto; padding: clamp(20px,2.6vw,36px) }
-.student-list .student-card .solution-steps, .student-list .student-card .solution-result { max-width: 75ch }
+.student-list .student-card .solution-steps { max-width: 75ch }
 .primary { color: white; background: var(--brand) }
 .primary:hover:enabled { background: #302c77 }
 .primary:disabled { background: #e8e7f2; color: #595674 }
@@ -144,14 +140,12 @@ dialog::backdrop { background: #211e3f73 }
 .dialog-body { padding: 24px }
 .dialog-head { justify-content: space-between; margin-bottom: 15px; gap: 10px }
 .icon-button { justify-content:center; border: 1px solid var(--border); border-radius: 8px; background: white; color: var(--ink); height: 35px; width: 35px }
-.reference { display: block; border-top: 1px solid var(--border); padding-block: 11px; font-size: .9375rem; color: var(--brand); text-underline-offset: 3px }
-.reference:not(a) { color: var(--ink) }
 .share-input { width: 100%; margin-top: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 7px; font-size: .9rem }
 @media (min-width:1450px) { .hero-inner { padding-block: 43px } }
 @media (max-width:950px) { .shell { padding-inline: 26px } .hero-inner { width: 70% } #signal { width: 42% } .teacher-layout { grid-template-columns: minmax(228px,.79fr) minmax(0,1.45fr); gap: 18px } .stage-btn { padding: 12px; gap: 9px } }
 @media (max-width:700px) {
   .shell { padding-inline: 17px } .mast-inner { min-height: 60px; gap: 8px } .identity,.mast-actions { gap: 10px } .university { width: 86px } .product { font-size: .84rem }
-  .identity-rule { height: 18px } .role { padding: 6px 8px; gap: 4px } .link-button { width: 32px; height: 32px; justify-content: center } .link-button span { position: absolute; width: 1px; height: 1px; overflow:hidden; clip-path: inset(50%) }
+  .identity-rule { height: 18px } .role { padding: 6px 8px; gap: 4px }
   .hero { border-radius: 15px; margin-top: 18px } .hero-inner { padding: 26px 23px; width: 78% } #signal { width: 41%; opacity:.7; mask-image: linear-gradient(90deg,transparent 0,#000 38%) }
   .hero h1 { line-height: 1.03; font-size: clamp(2.05rem,6.6vw,2.7rem); margin-block: 14px } .hero-meta { gap: 5px 12px } .hero-meta span { font-size: .8125rem; gap: 6px }
   .room-controls { margin-top: 17px } #workspace { padding-block: 25px 32px } .teacher-layout { grid-template-columns: 1fr; gap: 24px } .section-title { min-height: 26px; margin-bottom: 11px }

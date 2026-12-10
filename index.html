@@ -8,10 +8,10 @@
   <title>Сценарии практикума · ТУСУР</title>
   <meta name="description" content="Сценарии дистанционных занятий курса «Основы выявления и реагирования на инциденты информационной безопасности».">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=4">
-  <script src="./transport.js?v=6" defer></script>
+  <link rel="stylesheet" href="./style.css?v=5">
+  <script src="./transport.js?v=7" defer></script>
   <script src="./links.js?v=1" defer></script>
-  <script src="./app.js?v=4" defer></script>
+  <script src="./app.js?v=5" defer></script>
 </head>
 <body>
   <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -31,11 +31,10 @@
     <symbol id="i-page" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6Zm7 0v5h5m-9 4h6m-6 4h5"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   </svg>
-  <a class="skip" href="#workspace">К материалам занятия</a>
+  <a class="skip" href="#workspace">К подсказкам занятия</a>
   <header class="mast"><div class="shell mast-inner">
     <div class="identity"><img class="university" src="./tusur.png" width="215" height="46" alt="ТУСУР"><span class="identity-rule"></span><span class="product">Киберпрактикум</span></div>
     <div class="mast-actions">
-      <button id="references-button" class="link-button" type="button" hidden><svg class="icon"><use href="#i-book"/></svg><span>Материалы</span></button>
       <a href="./" id="catalog-link" class="catalog-link" hidden>Все сценарии</a>
       <span class="role" id="role" hidden><svg class="icon"><use href="#i-user"/></svg><span id="role-text">Преподаватель</span></span>
     </div>
@@ -73,7 +72,6 @@
               <div class="sheet-label"><svg class="icon"><use href="#i-bulb"/></svg><span id="preview-label">Предпросмотр</span></div>
               <h4 id="hint-title"></h4><p class="hint-text" id="hint-text"></p>
               <div id="hint-extra"></div>
-              <details id="source-details"><summary>Источник подсказки</summary><p id="hint-source"></p></details>
             </div>
             <details class="open-cards" id="open-cards" hidden><summary id="open-summary">Открытые подсказки</summary><ul id="open-list"></ul><button class="btn secondary" id="hide-all" type="button">Скрыть все подсказки</button></details>
           </div>
@@ -95,7 +93,6 @@
     <div class="course-line"><span>Курс</span><p>Основы выявления и реагирования на инциденты информационной безопасности</p></div>
     <a class="course-link" href="https://sdo.fb.tusur.ru/login/?lang=ru" target="_blank" rel="noopener noreferrer">Перейти в СДО ТУСУРа</a>
   </footer>
-  <dialog id="materials"><div class="dialog-body"><div class="dialog-head"><h2>Материалы</h2><button class="icon-button" aria-label="Закрыть материалы" id="close-materials" type="button"><svg class="icon"><use href="#i-close"/></svg></button></div><div id="reference-list"></div></div></dialog>
   <dialog id="share-dialog"><div class="dialog-body"><div class="dialog-head"><h2>Ссылка для участников</h2><button class="icon-button" aria-label="Закрыть ссылку" id="close-share" type="button"><svg class="icon"><use href="#i-close"/></svg></button></div><label for="share-url">Скопируйте ссылку в чат занятия.</label><input id="share-url" class="share-input" type="text" readonly></div></dialog>
   <dialog id="image-dialog" aria-labelledby="image-heading"><div class="dialog-body"><div class="dialog-head"><h2 id="image-heading">Скриншот стенда</h2><button class="icon-button" aria-label="Закрыть изображение" id="close-image" type="button" autofocus><svg class="icon"><use href="#i-close"/></svg></button></div><div class="image-scroll"><img id="image-full" alt=""></div><p id="image-caption"></p></div></dialog>
 </body>
