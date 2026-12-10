@@ -204,16 +204,19 @@ function renderSelection(newStage) {
   const tabs = byId('hint-list');
   if (newStage) {
     tabs.replaceChildren();
+    const numberedCards = stage.hints.filter(card => card.kind !== 'nudge');
     stage.hints.forEach((card,index) => {
       const tab = document.createElement('button');
       tab.type = 'button';
       tab.className = 'hint-tab';
-      if (card.kind === 'solution') {
+      if (card.kind === 'nudge') {
+        tab.textContent = 'Намёк';
+      } else if (card.kind === 'solution') {
         const solutions = stage.hints.filter(item => item.kind === 'solution');
         tab.textContent = solutions.length === 1 ? 'Что сделать' : 'Решение ' + (solutions.indexOf(card) + 1);
         tab.classList.add('solution-tab');
       } else {
-        tab.textContent = 'Подсказка ' + (index + 1);
+        tab.textContent = 'Подсказка ' + (numberedCards.indexOf(card) + 1);
       }
       tab.title = card.title;
       tab.addEventListener('click',() => { hintIndex = index; renderSelection(false); });
@@ -287,7 +290,7 @@ function studentCard(card) {
   article.className = 'student-card';
   article.dataset.hint = card.id;
   const type = card.kind === 'solution' ? 'Пошаговое решение' : 'Подсказка';
-  const label = textElement('div', type + ' · ' + card.stageTitle, 'kicker');
+  const label = textElement('div', card.kind === 'nudge' ? 'Намёк' : type + ' · ' + card.stageTitle, 'kicker');
   const heading = textElement('h3', card.title);
   const body = textElement('p', card.text, 'hint-text');
   const extra = document.createElement('div');
