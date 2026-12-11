@@ -33,7 +33,7 @@ window.classroomApi = (() => {
   }
   async function lessons() {
     if (!/^[1-6]$/.test(scenario)) throw failure(404, 'Сценарий не найден.');
-    const file = scenario === '1' ? 'content.json?v=5' : 'scenarios/' + scenario + '.json?v=3';
+    const file = scenario === '1' ? 'content.json?v=5' : 'scenarios/' + scenario + '.json?v=4';
     if (!catalog) catalog = fetchChecked(new URL(file, document.baseURI)).then(response => response.json()).then(data => {
       title = data.title;
       cards = new Map(data.stages.flatMap(stage => stage.hints.map(card =>
