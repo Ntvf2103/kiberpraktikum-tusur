@@ -12,6 +12,9 @@ let outline;
 let stageIndex = 0;
 let hintIndex = 0;
 let activeHints = [];
+let studentView = 'stage';
+let stageVisibility = new Map();
+let hasSeenHints = false;
 let revision = -1;
 let busy = false;
 let polling = false;
@@ -78,7 +81,14 @@ function setRole() {
   byId('catalog-link').hidden = student;
   byId('role-text').textContent = student ? 'Участник' : 'Преподаватель';
   byId('room-controls').hidden = student;
-  if (student) byId('teacher')?.remove();
+  if (student) {
+    byId('teacher')?.remove();
+    try {
+      const saved = JSON.parse(localStorage.getItem(studentPreferenceKey()));
+      studentView = saved?.view === 'time' ? 'time' : 'stage';
+      stageVisibility = new Map(Object.entries(saved?.stages || {}).filter(([,open]) => typeof open === 'boolean'));
+    } catch {}
+  }
 }
 
 function textElement(tag, value, className) {
@@ -290,7 +300,8 @@ function studentCard(card) {
   article.className = 'student-card';
   article.dataset.hint = card.id;
   const type = card.kind === 'solution' ? 'Пошаговое решение' : 'Подсказка';
-  const label = textElement('div', card.kind === 'nudge' ? 'Намёк' : type + ' · ' + card.stageTitle, 'kicker');
+  const label = textElement('div', card.kind === 'nudge' ? 'Намёк' : type, 'kicker');
+  if (card.kind !== 'nudge') label.append(textElement('span', ' · ' + card.stageTitle, 'card-stage-name'));
   const heading = textElement('h3', card.title);
   const body = textElement('p', card.text, 'hint-text');
   const extra = document.createElement('div');
@@ -299,21 +310,119 @@ function studentCard(card) {
   return article;
 }
 
+function studentPreferenceKey() { return 'praktikum:reader:' + scenarioId + ':' + roomId; }
+
+function saveStudentPreferences() {
+  try {
+    localStorage.setItem(studentPreferenceKey(), JSON.stringify({view: studentView, stages: Object.fromEntries(stageVisibility)}));
+  } catch {}
+}
+
+function setStudentView(view) {
+  studentView = view;
+  saveStudentPreferences();
+  renderStudent();
+}
+
+function createStudentStage(id) {
+  const section = document.createElement('section');
+  section.dataset.stage = id;
+  section.className = 'student-stage';
+  const title = textElement('span', '', 'student-stage-title');
+  title.id = 'student-stage-title-' + id;
+  section.setAttribute('aria-labelledby',title.id);
+  const count = textElement('span', '', 'student-stage-count');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'stage-toggle';
+  const panel = document.createElement('div');
+  panel.id = 'student-stage-cards-' + id;
+  panel.className = 'student-stage-cards';
+  button.setAttribute('aria-controls',panel.id);
+  button.append(title,count,icon('chevron'));
+  button.addEventListener('click',() => {
+    const open = panel.hidden;
+    stageVisibility.set(id, open);
+    panel.hidden = !open;
+    button.setAttribute('aria-expanded',String(open));
+    saveStudentPreferences();
+  });
+  const heading = document.createElement('h3');
+  heading.append(button);
+  section.append(heading,panel);
+  return section;
+}
+
+function placeAt(parent, child, index) {
+  const current = parent.children[index];
+  if (child !== current) parent.insertBefore(child, current || null);
+}
+
 function renderStudent() {
   const list = byId('student-list');
   const ids = new Set(activeHints.map(card => card.id));
-  // Keep the existing cards in place while someone reads, zooms or uses the keyboard.
-  for (const article of Array.from(list.children)) {
-    if (!ids.has(article.dataset.hint)) article.remove();
+  const groups = new Map();
+  for (const card of activeHints) {
+    if (!groups.has(card.stageId)) groups.set(card.stageId,[]);
+    groups.get(card.stageId).push(card);
   }
-  activeHints.forEach((card, index) => {
-    if (list.children[index]?.dataset.hint === card.id) return;
-    const existing = Array.from(list.children).find(article => article.dataset.hint === card.id);
-    list.insertBefore(existing || studentCard(card), list.children[index] || null);
-  });
+  // On a late join, start with the stage the teacher showed most recently.
+  let newStages = false;
+  for (const id of groups.keys()) {
+    if (stageVisibility.has(id)) continue;
+    stageVisibility.set(id, hasSeenHints || id === activeHints.at(-1).stageId);
+    newStages = true;
+  }
+  if (newStages) saveStudentPreferences();
+  if (activeHints.length) hasSeenHints = true;
+
+  const focus = document.activeElement;
+  const articles = new Map();
+  for (const article of list.querySelectorAll('article[data-hint]')) {
+    if (ids.has(article.dataset.hint)) articles.set(article.dataset.hint,article);
+    else article.remove();
+  }
+  const sections = new Map();
+  for (const section of list.querySelectorAll('.student-stage')) {
+    if (groups.has(section.dataset.stage)) sections.set(section.dataset.stage,section);
+    else section.remove();
+  }
+  function placeCard(parent,card,index) {
+    const article = articles.get(card.id) || studentCard(card);
+    article.querySelector('h3').setAttribute('aria-level',studentView === 'stage' ? '4' : '3');
+    placeAt(parent,article,index);
+  }
+  if (studentView === 'stage') {
+    const orderedGroups = [...groups.values()].sort((a,b) => a[0].stageNumber - b[0].stageNumber);
+    orderedGroups.forEach((cards,index) => {
+      const {stageId, stageNumber, stageTitle} = cards[0];
+      const section = sections.get(stageId) || createStudentStage(stageId);
+      const title = section.querySelector('.student-stage-title');
+      const name = 'Этап ' + pad(stageNumber) + (cards.some(card => card.kind !== 'nudge') ? ' · ' + stageTitle : '');
+      if (title.textContent !== name) title.textContent = name;
+      const count = section.querySelector('.student-stage-count');
+      const total = amount(cards.length);
+      if (count.textContent !== total) count.textContent = total;
+      const open = stageVisibility.get(stageId);
+      const panel = section.querySelector('.student-stage-cards');
+      panel.hidden = !open;
+      section.querySelector('button').setAttribute('aria-expanded', String(open));
+      placeAt(list, section, index);
+      cards.forEach((card, i) => placeCard(panel,card,i));
+    });
+  } else {
+    activeHints.forEach((card,index) => placeCard(list,card,index));
+    for (const section of sections.values()) section.remove();
+  }
+  if (focus !== document.activeElement && list.contains(focus) && !focus.closest('[hidden]')) focus.focus({preventScroll:true});
   byId('student-waiting').hidden = ids.size > 0;
-  byId('student-count').hidden = !ids.size;
-  byId('student-count').textContent = amount(ids.size);
+  byId('student-view').hidden = !ids.size;
+  byId('student-by-stage').setAttribute('aria-pressed',String(studentView === 'stage'));
+  byId('student-by-time').setAttribute('aria-pressed',String(studentView === 'time'));
+  const count = byId('student-count');
+  count.hidden = !ids.size;
+  const total = amount(ids.size);
+  if (count.textContent !== total) count.textContent = total;
   const dialog = byId('image-dialog');
   if (dialog.open && !ids.has(dialog.dataset.card)) dialog.close();
 }
@@ -481,6 +590,8 @@ async function initialize() {
 }
 
 byId('room-action').addEventListener('click',roomAction);
+byId('student-by-stage').addEventListener('click',() => setStudentView('stage'));
+byId('student-by-time').addEventListener('click',() => setStudentView('time'));
 document.querySelector('.skip').addEventListener('click',event => {
   event.preventDefault();
   byId('workspace').focus();

@@ -33,11 +33,11 @@ window.classroomApi = (() => {
   }
   async function lessons() {
     if (!/^[1-6]$/.test(scenario)) throw failure(404, 'Сценарий не найден.');
-    const file = scenario === '1' ? 'content.json?v=5' : 'scenarios/' + scenario + '.json?v=4';
+    const file = scenario === '1' ? 'content.json?v=5' : 'scenarios/' + scenario + '.json?v=5';
     if (!catalog) catalog = fetchChecked(new URL(file, document.baseURI)).then(response => response.json()).then(data => {
       title = data.title;
-      cards = new Map(data.stages.flatMap(stage => stage.hints.map(card =>
-        [card.id, {...card, stageId: stage.id, stageTitle: stage.title}]
+      cards = new Map(data.stages.flatMap((stage, index) => stage.hints.map(card =>
+        [card.id, {...card, stageId: stage.id, stageTitle: stage.title, stageNumber: index + 1}]
       )));
       return data;
     }).catch(error => { catalog = undefined; throw error; });

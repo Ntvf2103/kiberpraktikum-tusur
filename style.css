@@ -117,8 +117,28 @@ summary { cursor: pointer; width: fit-content }
 #image-dialog { width: fit-content; max-width: 94vw }
 .image-scroll { overflow: auto; max-width: 100%; max-height: 65vh }
 #image-full { display: block; max-width: none; width: auto; height: auto }
-.student-count { font-size: .92rem; color: var(--muted); margin: -5px 0 12px }
+.student-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px }
+.student-toolbar:has(#student-view:not([hidden])) { margin-bottom: 14px }
+.student-count { font-size: .92rem; color: var(--muted) }
+#student-view { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: white }
+#student-view button { min-height: 36px; border: 0; border-radius: 6px; background: transparent; padding: 5px 12px; color: var(--muted); font-size: .85rem }
+#student-view button[aria-pressed="true"] { background: var(--brand); color: white }
 .student-list { display: grid; gap: 14px; min-width: 0 }
+.student-stage { background: white; border: 1px solid var(--border); border-radius: 15px; min-width: 0 }
+.stage-toggle { width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto 18px; align-items: center; gap: 12px; min-height: 56px; padding: 12px clamp(14px,2.4vw,30px); border: 0; border-radius: 15px; background: transparent; color: var(--ink); text-align: left; font-weight: 650; line-height: 1.4 }
+.stage-toggle:hover { background: #f7f6fe }
+.student-stage-title { font-size: clamp(1rem,1.6vw,1.21rem); overflow-wrap: anywhere }
+.student-stage-count { font-size: .8rem; color: var(--muted); font-weight: 400; white-space: nowrap }
+.stage-toggle .icon { width: 16px; height: 16px; color: var(--brand) }
+.stage-toggle[aria-expanded="true"] .icon { transform: rotate(90deg) }
+.student-stage-cards { display: grid; min-width: 0 }
+.student-stage .student-card { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent }
+.student-stage .card-stage-name { display: none }
+@media (max-width: 500px) {
+  .stage-toggle { grid-template-columns: minmax(0,1fr) 18px; gap: 1px 8px }
+  .student-stage-count { grid-row: 2; grid-column: 1 }
+  .stage-toggle .icon { grid-column: 2; grid-row: 1 / span 2 }
+}
 .student-list .student-card { min-width: 0; min-height: auto; padding: clamp(20px,2.6vw,36px) }
 .student-list .student-card .solution-steps { max-width: 75ch }
 .primary { color: white; background: var(--brand) }

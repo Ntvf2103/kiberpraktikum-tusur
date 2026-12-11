@@ -8,10 +8,10 @@
   <title>Сценарии практикума · ТУСУР</title>
   <meta name="description" content="Сценарии дистанционных занятий курса «Основы выявления и реагирования на инциденты информационной безопасности».">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=5">
-  <script src="./transport.js?v=9" defer></script>
+  <link rel="stylesheet" href="./style.css?v=6">
+  <script src="./transport.js?v=10" defer></script>
   <script src="./links.js?v=1" defer></script>
-  <script src="./app.js?v=6" defer></script>
+  <script src="./app.js?v=7" defer></script>
 </head>
 <body>
   <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -79,7 +79,13 @@
       </section>
       <section id="student" hidden aria-labelledby="student-heading">
         <div class="section-title"><h2 id="student-heading">Подсказки занятия</h2><span class="sync" id="sync"></span></div>
-        <p id="student-count" class="student-count" role="status" hidden></p>
+        <div class="student-toolbar">
+          <p id="student-count" class="student-count" role="status" hidden></p>
+          <div id="student-view" role="group" aria-label="Порядок показа подсказок" hidden>
+            <button type="button" id="student-by-stage" aria-controls="student-list" aria-pressed="true">По этапам</button>
+            <button type="button" id="student-by-time" aria-controls="student-list" aria-pressed="false">По времени</button>
+          </div>
+        </div>
         <div class="student-card" id="student-waiting">
           <div class="student-symbol"><svg class="icon"><use href="#i-broadcast"/></svg></div>
           <h3>Ожидаем подсказку</h3><p class="hint-text">Когда преподаватель откроет карточку, она появится здесь автоматически.</p>
