@@ -129,6 +129,38 @@ async function openDirectory() {
   } finally { byId('loading').hidden = true; }
 }
 
+function codeSample({file, code}) {
+  const block = textElement('div', '', 'code-sample');
+  const bar = textElement('div', '', 'code-bar');
+  const button = textElement('button', 'Скопировать код');
+  button.type = 'button';
+  const status = textElement('span', '', 'copy-status');
+  status.setAttribute('role', 'status');
+  const pre = document.createElement('pre');
+  const source = document.createElement('code');
+  // Keep the original line breaks for copying, even when long lines wrap.
+  for (const line of code.match(/[^\n]*\n|[^\n]+$/g) || []) {
+    source.append(textElement('span', line));
+  }
+  pre.append(source);
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      status.textContent = 'Код скопирован';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(source);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      status.textContent = 'Код выделен. Выберите «Копировать» или нажмите Ctrl+C.';
+    }
+  });
+  bar.append(textElement('span', file), button);
+  block.append(bar, status, pre);
+  return block;
+}
+
 function renderExtra(container, hint) {
   container.replaceChildren();
   if (hint.steps?.length) {
@@ -143,6 +175,7 @@ function renderExtra(container, hint) {
     }
     container.append(steps);
   }
+  if (hint.snippet) container.append(codeSample(hint.snippet));
   if (hint.image) {
     const figure = document.createElement('figure');
     figure.className = 'hint-figure';

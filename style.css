@@ -108,6 +108,18 @@ summary { cursor: pointer; width: fit-content }
 .solution-steps li { padding-left: .2rem; margin-block: .4rem; overflow-wrap: anywhere }
 .solution-steps li::marker { font-weight: 700; color: var(--brand) }
 .solution-steps code { font: .94em/1.5 Consolas, monospace; background: #eae8f5; color: #322e69; padding: 1px 3px; border-radius: 3px; overflow-wrap: anywhere }
+.code-sample { margin-top: 18px; max-width: 760px; border: 1px solid var(--border); border-radius: 9px; background: var(--base); overflow: hidden }
+.code-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; padding: 8px 12px; color: var(--brand); font-size: .84rem; font-weight: 600 }
+.code-bar button { background: white; color: var(--brand); border: 1px solid #bcbada; border-radius: 6px; min-height: 38px; padding: 6px 12px }
+.code-bar button:hover { background: #eae8f5 }
+.copy-status:not(:empty) { display: block; color: var(--ink); padding: 0 12px 8px; font-size: .82rem }
+.code-sample pre { position: relative; counter-reset: line; margin: 0; padding: 14px 12px 14px 36px; white-space: pre-wrap; overflow-wrap: anywhere; font: .9rem/1.6 Consolas, monospace; color: white; background: #252451 }
+.code-sample code { font: inherit }
+.code-sample code span::before { position: absolute; left: 8px; width: 18px; text-align: right; counter-increment: line; content: counter(line); color: #b6b5dc; user-select: none }
+@media (max-width: 550px) {
+  .code-sample pre { font-size: .8125rem; padding-inline: 28px 8px }
+  .code-sample code span::before { left: 2px }
+}
 .hint-figure { margin: 18px 0 0; max-width: 760px }
 .image-link { display: block; max-width: 100%; padding: 5px; background: white; border: 1px solid var(--border); border-radius: 8px; cursor: zoom-in }
 .image-link:hover { border-color: #928eb8 }
