@@ -2,7 +2,9 @@
 
 // Keep provider requests separate from classroom URLs, which can carry the teacher key.
 window.classroomApi = (() => {
-  const relay = 'https://ntfy.sh';
+  // Both relays use the same signed snapshots. Read either so old invitations
+  // still work and connected students follow a teacher who switches relays.
+  const relays = ['https://ntfy.tedomum.fr', 'https://ntfy.sh'];
   const curve = {name: 'ECDSA', namedCurve: 'P-256'};
   const algorithm = {name: 'ECDSA', hash: 'SHA-256'};
   const encoder = new TextEncoder();
@@ -33,7 +35,7 @@ window.classroomApi = (() => {
   }
   async function lessons() {
     if (!/^[1-6]$/.test(scenario)) throw failure(404, 'Сценарий не найден.');
-    const file = scenario === '1' ? 'content.json?v=5' : 'scenarios/' + scenario + '.json?v=8';
+    const file = scenario === '1' ? 'content.json?v=5' : 'scenarios/' + scenario + '.json?v=9';
     if (!catalog) catalog = fetchChecked(new URL(file, document.baseURI)).then(response => response.json()).then(data => {
       title = data.title;
       cards = new Map(data.stages.flatMap((stage, index) => stage.hints.map(card =>
@@ -112,10 +114,13 @@ window.classroomApi = (() => {
         publicKey = await crypto.subtle.importKey('raw', raw, curve, false, ['verify']);
       } catch { throw failure(404, 'Некорректная ссылка занятия.'); }
       const digest = await crypto.subtle.digest('SHA-256', scenario === '1' ? raw : encoder.encode(scopedId(id)));
+      const channels = relays.map(relay => ({
+        url: relay + '/praktikum-' + encode(digest), source: null, live: false,
+        lastPoll: 0, nextPoll: 0, poll: null, retryDelay: 10000, streamRetry: 0
+      }));
       const room = {
-        id, publicKey, url: relay + '/praktikum-' + encode(digest), version: 0, latest: null,
-        lastPoll: 0, nextPoll: 0, poll: null, retryDelay: 10000, source: null, live: false,
-        streamRetry: 0, signingKey: null, signedWith: null, write: Promise.resolve()
+        id, publicKey, channels, preferred: channels[0], version: 0, latest: null,
+        signingKey: null, signedWith: null, write: Promise.resolve()
       };
       await restore(room);
       return room;
@@ -142,43 +147,58 @@ window.classroomApi = (() => {
       return await accept(room, JSON.parse(envelope.message));
     } catch { return false; }
   }
-  function subscribe(room) {
-    if (room.source || !window.EventSource || Date.now() < room.streamRetry) return;
-    const source = new EventSource(room.url + '/sse?since=all');
-    room.source = source;
-    source.onopen = () => { room.live = true; notice(); };
+  function subscribe(room, channel) {
+    if (channel.source || !window.EventSource || Date.now() < channel.streamRetry) return;
+    const source = new EventSource(channel.url + '/sse?since=all');
+    channel.source = source;
+    source.onopen = () => { channel.live = true; notice(); };
     source.onmessage = async event => { if (await ingest(room, event.data)) notice(); };
     source.onerror = () => {
       source.close();
-      room.live = false;
-      room.source = null;
-      room.streamRetry = Date.now() + 30000;
+      channel.live = false;
+      channel.source = null;
+      channel.streamRetry = Date.now() + 30000;
+      channel.nextPoll = Math.min(channel.nextPoll, Date.now() + 5000);
     };
   }
-  async function sync(room, force = false) {
-    if (room.poll) return room.poll;
-    if (room.lastPoll) subscribe(room);
-    if (!force && room.live && room.lastPoll) return;
-    if (!force && Date.now() < room.nextPoll) {
-      if (room.lastPoll && Date.now() - room.lastPoll <= 35000) return;
+  async function pollChannel(room, channel, force) {
+    if (channel.poll) return channel.poll;
+    if (channel.lastPoll) subscribe(room, channel);
+    if (!force && channel.live && channel.lastPoll) return;
+    if ((!force || channel.retryDelay > 10000) && Date.now() < channel.nextPoll) {
+      if (channel.lastPoll && Date.now() - channel.lastPoll <= 35000) return;
       throw failure(503, 'Восстанавливаем соединение.');
     }
-    room.poll = (async () => {
+    channel.poll = (async () => {
       try {
-        const response = await fetchChecked(room.url + '/json?poll=1&since=all');
+        const response = await fetchChecked(channel.url + '/json?poll=1&since=all', {signal: AbortSignal.timeout(4500)});
         const lines = (await response.text()).split('\n');
-        for (const line of lines.reverse()) await ingest(room, line);
-        room.lastPoll = Date.now();
-        room.nextPoll = Date.now() + 30000;
-        room.retryDelay = 10000;
-        subscribe(room);
+        let changed = false;
+        // Arrival order is not authority: an old signed snapshot may be replayed last.
+        for (const line of lines.reverse()) if (await ingest(room, line)) changed = true;
+        if (changed) notice();
+        channel.lastPoll = Date.now();
+        channel.nextPoll = Date.now() + 30000;
+        channel.retryDelay = 10000;
+        subscribe(room, channel);
       } catch (error) {
-        room.nextPoll = Date.now() + room.retryDelay;
-        room.retryDelay = Math.min(120000, room.retryDelay * 2);
+        channel.nextPoll = Date.now() + channel.retryDelay;
+        channel.retryDelay = Math.min(120000, channel.retryDelay * 2);
         throw error;
-      } finally { room.poll = null; }
+      } finally { channel.poll = null; }
     })();
-    return room.poll;
+    return channel.poll;
+  }
+  async function sync(room, force = false) {
+    const reads = room.channels.map(channel => pollChannel(room, channel, force));
+    // A slow backup must not delay a live viewer. Before a write merge both
+    // histories by verified revision so a late reply cannot erase newer cards.
+    if (!force && !room.signingKey && room.latest) return Promise.any(reads);
+    const results = await Promise.allSettled(reads);
+    const connected = results.filter(result => result.status === 'fulfilled').length;
+    if (!connected || (!room.signingKey && !room.latest && connected < reads.length)) {
+      throw failure(503, 'Нет связи с занятием.');
+    }
   }
   function state(room) {
     const fresh = room.latest && Date.now() - timeOf(room.latest) <= retention;
@@ -200,12 +220,24 @@ window.classroomApi = (() => {
     const revision = Math.max(Date.now() * 1024 + random, (room.latest?.revision || 0) + 1);
     const record = {v: 2, revision, hintIds};
     record.signature = encode(await crypto.subtle.sign(algorithm, room.signingKey, signedBytes(room.id, record)));
-    const response = await fetchChecked(room.url, {method: 'POST', body: JSON.stringify(record)});
-    const receipt = await response.json();
-    if (receipt.event !== 'message' || receipt.message !== JSON.stringify(record)) throw failure(503, 'Публикация не подтверждена.');
-    await accept(room, record);
-    notice();
-    return state(room);
+    const body = JSON.stringify(record);
+    for (const channel of [room.preferred, ...room.channels.filter(c => c !== room.preferred)]) {
+      try {
+        const response = await fetchChecked(channel.url, {method: 'POST', body, signal: AbortSignal.timeout(6000)});
+        const receipt = await response.json();
+        if (receipt.event !== 'message' || receipt.message !== body) continue;
+        room.preferred = channel;
+        channel.nextPoll = 0;
+        channel.retryDelay = 10000;
+        await accept(room, record);
+        notice();
+        return state(room);
+      } catch {
+        // A provider can reject an otherwise valid publication even when its
+        // health endpoint and reads still work. Retry the identical signed state.
+      }
+    }
+    throw failure(503, 'Публикация не подтверждена.');
   }
   function renewIfNeeded(room) {
     const fresh = () => room.latest && Date.now() - timeOf(room.latest) < retention - 3600000;
